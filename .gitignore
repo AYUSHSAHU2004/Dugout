@@ -1,0 +1,22 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Backend
+target/
+*.class
+*.log
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
