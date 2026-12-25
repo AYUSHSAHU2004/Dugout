@@ -1,23 +1,42 @@
 package com.krikbuzz;
 
+import com.krikbuzz.auth.AuthResponse;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Starts the real app on a random port against a real PostgreSQL in Docker. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+/** Starts the real app on a random port against a real PostgreSQL and Redis in Docker. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
+        // Must be a valid address, but the redis container below replaces it.
+        "REDIS_URL=redis://replaced-by-container:6379",
+        "JWT_SECRET=" + IntegrationTest.JWT_SECRET,
+        "ADMIN_EMAIL=" + IntegrationTest.ADMIN_EMAIL,
+        "ADMIN_PASSWORD=" + IntegrationTest.ADMIN_PASSWORD
+})
 public abstract class IntegrationTest {
 
-    // One container for all test classes. Testcontainers removes it when the tests end.
+    // These values exist only in the tests.
+    protected static final String JWT_SECRET = "test-secret-that-is-at-least-32-bytes";
+    protected static final String ADMIN_EMAIL = "admin@test.example";
+    protected static final String ADMIN_PASSWORD = "test-admin-password";
+
+    // One pair of containers for all test classes. Testcontainers removes them when the tests end.
     @ServiceConnection
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
+    @ServiceConnection(name = "redis")
+    static final GenericContainer<?> redis = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
+
     static {
-        postgres.start();
+        Startables.deepStart(postgres, redis).join();
     }
 
     @LocalServerPort
@@ -28,5 +47,21 @@ public abstract class IntegrationTest {
     @BeforeEach
     void createHttpClient() {
         http = RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+    }
+
+    protected RestTestClient.ResponseSpec post(String path, Map<String, ?> body) {
+        return http.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+    }
+
+    protected AuthResponse signup(String email) {
+        return post("/api/auth/signup", Map.of("email", email, "password", "password123", "name", "Test Fan"))
+                .expectStatus().isCreated()
+                .expectBody(AuthResponse.class).returnResult().getResponseBody();
+    }
+
+    protected AuthResponse loginAsAdmin() {
+        return post("/api/auth/login", Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD))
+                .expectStatus().isOk()
+                .expectBody(AuthResponse.class).returnResult().getResponseBody();
     }
 }

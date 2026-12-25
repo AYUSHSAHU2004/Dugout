@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -22,6 +24,22 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiError> apiException(ApiException e) {
+        return error(e.getStatus(), e.getCode(), e.getMessage());
+    }
+
+    // SecurityConfig sends the next two here, so they look like every other error.
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> notLoggedIn() {
+        return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Please log in to do this.");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> wrongRole() {
+        return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "You are not allowed to do this.");
+    }
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> notFound() {

@@ -11,6 +11,20 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+  jpa:
+    # Give the database connection back as soon as the query is done, not after the response is sent.
+    open-in-view: false
+    hibernate:
+      # Flyway owns the tables. Hibernate only checks that the entities match them.
+      ddl-auto: validate
+  data:
+    redis:
+      url: ${REDIS_URL}
+      # Fail quickly if Redis is down. The default is to wait 60 seconds.
+      connect-timeout: 2s
+      timeout: 2s
+      repositories:
+        enabled: false
   lifecycle:
     # Docker kills a container 10 seconds after asking it to stop, so finish before that.
     timeout-per-shutdown-phase: 8s

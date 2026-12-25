@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 1 finished. Phase 2 not started.
+Status: Phase 2 finished. Phase 3 not started.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -8,7 +8,7 @@ Deadline: 27 Dec, 11:59 PM IST.
 Each phase starts only when its prompt is pasted.
 
 - [x] 1. Skeleton
-- [ ] 2. Auth
+- [x] 2. Auth
 - [ ] 3. Score engine
 - [ ] 4. Simulator + storage + REST
 - [ ] 5. WebSocket hub
@@ -29,6 +29,7 @@ Each phase starts only when its prompt is pasted.
 - BRIEF.md read fully and compared with CLAUDE.md
 - CLAUDE.md, .gitignore and .env.example created, then updated with the decisions below
 - Phase 1: Spring Boot app with GET /api/health, JSON errors and SPA fallback; Flyway V1 with 8 tables; React + Tailwind placeholder page; Dockerfile; docker-compose.yml; CI workflow; 16 backend tests on a real PostgreSQL
+- Phase 2: signup, login, JWT with fan and admin roles, admin seeding, failed-login rate limit in Redis; 49 backend tests in total
 
 ## Decisions
 
@@ -60,21 +61,36 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 ## Phase 1 decisions
 
 - Spring Boot 4.2.1, PostgreSQL 17, Redis 8, Node 24.
-- Spring Security, JPA and the Redis client are not in the pom yet. Each is added in the first phase that uses it.
 - Compose publishes PostgreSQL on 5433 and Redis on 6380, on this computer only, so they do not clash with other projects.
 - Compose has a default database password (local-dev-only) so that a clean clone starts without a .env file. Any deployed database must use a real one.
 - Tests are not run inside the Docker build, because they need Docker themselves. CI runs them in their own job.
 - Wrong content type returns 400, and wrong HTTP method returns 405 in the same error shape. 405 is not in the contract's status list.
 
+## Phase 2 decisions
+
+- A bad token is treated like no token. Protected paths answer 401, and public paths still work for a browser that holds an expired token.
+- Tokens expire exactly 24 hours after login. Spring's default 60 seconds of extra time is turned off.
+- If the admin email already has an account, seeding makes it the admin and replaces its password. Changing ADMIN_PASSWORD and restarting therefore changes the admin password.
+- If ADMIN_EMAIL or ADMIN_PASSWORD is blank, the app starts without an admin and logs a warning.
+- After 10 failed logins, that IP and email pair must wait even with the right password, until 60 seconds after the first failure.
+- Compose makes up a random JWT_SECRET at each start if none is set, so a clean clone starts and no secret is in the repo.
+- Security errors go through the same GlobalExceptionHandler as all others.
+
 ## Known issues
 
-- The CI workflow has not run yet. It runs on the first push to GitHub.
+- POST /api/matches/{id}/simulate is a STUB. It checks the role and always returns {"balls":[]}, even for an unknown match. Phase 4 replaces it.
+- If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
+- Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
+- Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
+- A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
+- If ADMIN_EMAIL is changed, the old admin account stays an admin.
+- Phase 12: Spring Security marks every response, including the JS and CSS files, as not cacheable.
 - JAVA_HOME on this computer points to Java 21. Maven needs it set to the installed JDK 25.
-- The first Docker build takes several minutes because it downloads all Maven dependencies. Later builds reuse them unless pom.xml changes.
+- The first Docker build after a pom.xml change takes several minutes because it downloads all Maven dependencies.
 
 ## Next
 
-- Phase 2 (auth), when its prompt is pasted.
+- Phase 3 (score engine), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -93,3 +109,21 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 1. *Why does an unknown /api path not return index.html?* A client expecting JSON would get a 200 with HTML and fail in a confusing way. A JSON 404 says what is wrong.
 2. *What do virtual threads give you here?* Each request gets a cheap thread that does not hold an operating system thread while it waits for the database. Many slow requests can wait at once. The database connection pool is still a limit.
 3. *Why is the primary key of balls (match_id, seq)?* The database itself then refuses two balls with the same number in a match. The same index also makes "all balls after seq N, in order" fast, which is what a reconnecting fan needs.
+
+## EXPLAIN: Phase 2
+
+**What was built.** Fans can sign up and log in. Both return a signed token that holds the user id and role. The server checks the role on every request to a protected path.
+
+**How the data flows.**
+
+1. Signup: AuthController passes the body to AuthService. AccountRules cleans and checks the values. The password is hashed with BCrypt, the user is saved as a fan, and JwtService creates the token.
+2. Login: LoginRateLimiter first asks Redis how often this IP and email failed in the last minute. Then the password is checked against the stored hash. A failure adds one to the Redis counter.
+3. Later requests send "Authorization: Bearer token". JwtFilter checks the signature and expiry, then tells Spring Security the user id and role.
+4. SecurityConfig has the rules. /simulate needs the admin role. No valid token gives 401 and a fan token gives 403.
+5. At startup, AdminSeeder creates the admin from the env vars.
+
+**Questions an interviewer may ask.**
+
+1. *Can a fan make themselves admin?* No. SignupRequest has no role field, so a role in the body is dropped, and the User constructor always sets "fan". Editing the role inside a token breaks its signature, so it gets 401.
+2. *Why count failures in Redis and not in memory?* All app instances share the count, and it survives an app restart. Redis also deletes the counter by itself after 60 seconds.
+3. *Why check a password hash when the email does not exist?* BCrypt is slow on purpose. Without that check, unknown emails would be answered faster, and the timing would show which emails have accounts.

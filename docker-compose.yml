@@ -11,6 +11,18 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
       DB_USER: ${DB_USER:-krikbuzz}
       DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    # Without a .env file, make up a new JWT_SECRET at each start, so no secret is stored in this repo.
+    # Logins then end when the container restarts. Set JWT_SECRET in .env to keep them.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -z "$$JWT_SECRET" ]; then export JWT_SECRET=$$(head -c 32 /dev/urandom | base64); fi
+        exec java -XX:MaxRAMPercentage=70 -jar app.jar
     depends_on:
       postgres:
         condition: service_healthy
