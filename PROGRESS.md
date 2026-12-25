@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 2 finished. Phase 3 not started.
+Status: Phase 3 finished. Phase 4 not started.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -9,7 +9,7 @@ Each phase starts only when its prompt is pasted.
 
 - [x] 1. Skeleton
 - [x] 2. Auth
-- [ ] 3. Score engine
+- [x] 3. Score engine
 - [ ] 4. Simulator + storage + REST
 - [ ] 5. WebSocket hub
 - [ ] 6. Deploy
@@ -30,6 +30,7 @@ Each phase starts only when its prompt is pasted.
 - CLAUDE.md, .gitignore and .env.example created, then updated with the decisions below
 - Phase 1: Spring Boot app with GET /api/health, JSON errors and SPA fallback; Flyway V1 with 8 tables; React + Tailwind placeholder page; Dockerfile; docker-compose.yml; CI workflow; 16 backend tests on a real PostgreSQL
 - Phase 2: signup, login, JWT with fan and admin roles, admin seeding, failed-login rate limit in Redis; 49 backend tests in total
+- Phase 3: scoring engine in plain Java; 25 tests, including a hand-scored 2-over fixture and 500 random matches; 74 backend tests in total
 
 ## Decisions
 
@@ -76,9 +77,20 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - Compose makes up a random JWT_SECRET at each start if none is set, so a clean clone starts and no secret is in the repo.
 - Security errors go through the same GlobalExceptionHandler as all others.
 
+## Phase 3 decisions
+
+- The engine picks the next bowler, not the caller. The bowlers take turns in a fixed order, and a team must have at least 5. So nobody can bowl two overs in a row or more than 4 overs.
+- The state always describes the NEXT ball: who faces, who bowls, and which balls of the current over are already bowled. After the last ball of innings 1 it already describes innings 2, and the final innings 1 score stays in firstInnings.
+- For the ball JSON, the batters, bowler and over come from the state BEFORE the ball. The score comes from the state after it, from the innings the ball was bowled in.
+- The winning run ends the match, so a wicket on that same ball does not count. All runs of the winning ball are added.
+- Run out: runs completed before it count, and the new batter takes the place of the one who is out.
+- 4 and 6 off the bat always count as boundaries. An all-run four is not modelled.
+- Impossible balls are refused with an exception, for example bowled on a wide.
+
 ## Known issues
 
 - POST /api/matches/{id}/simulate is a STUB. It checks the role and always returns {"balls":[]}, even for an unknown match. Phase 4 replaces it.
+- Phase 4: the simulator should not create a wicket on the winning ball, because the engine ignores it and the ball JSON would then disagree with the score.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
 - Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
@@ -90,7 +102,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Next
 
-- Phase 3 (score engine), when its prompt is pasted.
+- Phase 4 (simulator + storage + REST), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -127,3 +139,37 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 1. *Can a fan make themselves admin?* No. SignupRequest has no role field, so a role in the body is dropped, and the User constructor always sets "fan". Editing the role inside a token breaks its signature, so it gets 401.
 2. *Why count failures in Redis and not in memory?* All app instances share the count, and it survives an app restart. Redis also deletes the counter by itself after 60 seconds.
 3. *Why check a password hash when the email does not exist?* BCrypt is slow on purpose. Without that check, unknown emails would be answered faster, and the timing would show which emails have accounts.
+
+## EXPLAIN: Phase 3
+
+**What was built.** ScoreEngine.apply takes the match as it is and one ball, and returns the match after that ball. It uses no Spring, database, clock or random numbers.
+
+**How the data flows.** apply works in five steps:
+
+1. Add the ball to the scorecard: team, batter and bowler.
+2. Swap the batters if they ran an odd number.
+3. Check whether the innings is over: target reached, 10 wickets, or 120 legal balls. If so, start innings 2 or finish the match.
+4. After a wicket, bring in the next batter.
+5. After 6 legal balls, swap the batters again and bring on the next bowler.
+
+**One wide, step by step.** This is ball 3 of the fixture. The score is 5/0 after 0.2 overs. A2 faces B7 and has 4 runs from 1 ball. The ball is Delivery(runsBat 0, extras 1, WIDE, no wicket).
+
+1. Team runs go from 5 to 6 and extras from 0 to 1. legal() is false for a wide, so legal balls stay at 2 and the overs text stays "0.2". A2 still has 4 from 1 ball, because a wide is not a ball faced. B7 is charged 1 run, from 5 to 6.
+2. runsRun() is the extras minus the penalty run: 1 - 1 = 0. The batters did not run, so A2 keeps the strike.
+3. No target, no wickets, 2 legal balls: the innings goes on.
+4. No wicket, so nobody comes in.
+5. The ball is not legal, so the over cannot end on it. thisOver now has 3 balls but only 2 legal ones, so the over will have at least 7 balls.
+
+**One wicket, step by step.** This is ball 6 of the fixture. The score is 7/0 after 0.4 overs. A1 faces B7 and has 1 run from 1 ball. The ball is Delivery(runsBat 0, extras 0, null, Wicket(A1, CAUGHT, B3)).
+
+1. checkPlayerOut confirms that A1 is the striker, because only a run out can remove the other batter. Runs stay at 7, wickets go from 0 to 1, and legal balls from 4 to 5, so the overs text is "0.5". A1's card becomes 1 from 2 balls, "c B3 b B7". B7 gets the wicket, because it is not a run out.
+2. No runs, so no swap.
+3. 1 wicket and 5 legal balls: the innings goes on.
+4. nextBatter is 2, which is the third name in the batting order: A3. A3 gets a new card and takes A1's place, so A3 faces the next ball. nextBatter becomes 3.
+5. Only 5 legal balls, so the over continues.
+
+**Questions an interviewer may ask.**
+
+1. *Why is the engine separate from Spring and the database?* The rules can be tested in milliseconds, and the same balls always give the same score. The simulator only decides what happens on a ball. The engine alone decides what it means.
+2. *Why store legal balls and not "12.4"?* "12.4" means 12 overs and 4 balls, not the number 12.4. 98 runs in 76 balls is 7.74 an over, but 98 / 12.4 gives 7.90, which is wrong. The text is made only for display.
+3. *How do you know the scoring is right?* Three ways: a test for each rule, two overs scored by hand and compared field by field, and 500 random matches where the totals must agree after every ball. Breaking eight rules on purpose made the tests fail each time.
