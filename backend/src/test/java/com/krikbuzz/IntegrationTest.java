@@ -19,7 +19,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "REDIS_URL=redis://replaced-by-container:6379",
         "JWT_SECRET=" + IntegrationTest.JWT_SECRET,
         "ADMIN_EMAIL=" + IntegrationTest.ADMIN_EMAIL,
-        "ADMIN_PASSWORD=" + IntegrationTest.ADMIN_PASSWORD
+        "ADMIN_PASSWORD=" + IntegrationTest.ADMIN_PASSWORD,
+        // The demo match bowls one ball when the app starts and then stays still, so tests are not disturbed.
+        "SIM_INTERVAL_MS=3600000"
 })
 public abstract class IntegrationTest {
 

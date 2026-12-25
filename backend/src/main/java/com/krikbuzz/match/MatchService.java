@@ -1,0 +1,51 @@
+package com.krikbuzz.match;
+
+import com.krikbuzz.scoring.MatchState;
+import com.krikbuzz.scoring.Phase;
+import com.krikbuzz.scoring.ScoreEngine;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+public class MatchService {
+
+    private final MatchStore store;
+    private final DeliveryGenerator generator;
+    private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher events;
+
+    public MatchService(MatchStore store, DeliveryGenerator generator, TransactionTemplate transaction,
+                        ApplicationEventPublisher events) {
+        this.store = store;
+        this.generator = generator;
+        this.transaction = transaction;
+        this.events = events;
+    }
+
+    /** The only way a ball is ever created. The scheduler and the simulate endpoint both call this. */
+    public Ball advanceBall(String matchId) {
+        Ball ball = transaction.execute(status -> createBall(matchId));
+        // execute() has committed by now, so whoever hears about the ball can also find it in the database.
+        events.publishEvent(new BallCommitted(ball));
+        return ball;
+    }
+
+    private Ball createBall(String matchId) {
+        // The lock makes simultaneous calls take turns, so each one sees the last_seq of the one before.
+        MatchRow match = store.findAndLock(matchId);
+        MatchState before = match.state();
+        if (before.phase() == Phase.COMPLETE) {
+            // Start the next run with the teams swapped, and bowl its first ball right away.
+            before = ScoreEngine.start(before.run() + 1, before.battingSecond(), before.battingFirst());
+        }
+
+        GeneratedBall generated = generator.next(before);
+        MatchState after = ScoreEngine.apply(before, generated.delivery());
+
+        long seq = match.lastSeq() + 1;
+        Ball ball = store.insertBall(Ball.of(matchId, seq, before, generated, after));
+        store.updateMatch(matchId, seq, after);
+        return ball;
+    }
+}

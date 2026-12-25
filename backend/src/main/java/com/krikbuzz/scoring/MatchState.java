@@ -34,6 +34,12 @@ public record MatchState(int run, int innings, Team battingFirst, Team battingSe
         return innings == 1 ? firstInnings : secondInnings;
     }
 
+    /** The over being bowled, or about to start. The first over is 1. */
+    public int currentOver() {
+        int legalInThisOver = (int) thisOver.stream().filter(Delivery::legal).count();
+        return (currentScore().legalBalls() - legalInThisOver) / 6 + 1;
+    }
+
     /** All runs in the current over, including extras. */
     public int overRuns() {
         return thisOver.stream().mapToInt(Delivery::runs).sum();

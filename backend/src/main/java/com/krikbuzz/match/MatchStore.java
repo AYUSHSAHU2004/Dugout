@@ -1,0 +1,115 @@
+package com.krikbuzz.match;
+
+import com.krikbuzz.scoring.MatchState;
+import com.krikbuzz.web.ApiException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
+
+/** All SQL for matches and balls. */
+@Repository
+public class MatchStore {
+
+    private static final String SELECT_MATCH = "SELECT id, title, team_a, team_b, last_seq, state FROM matches";
+
+    private final JdbcTemplate jdbc;
+    private final JsonMapper json;
+
+    public MatchStore(JdbcTemplate jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
+
+    /** Does nothing if the match exists, so a restart never resets a match. */
+    public void createIfMissing(String id, String title, String teamA, String teamB, MatchState state) {
+        jdbc.update("""
+                INSERT INTO matches (id, title, team_a, team_b, status, state) VALUES (?, ?, ?, ?, ?, ?::jsonb)
+                ON CONFLICT (id) DO NOTHING
+                """, id, title, teamA, teamB, status(state), json.writeValueAsString(state));
+    }
+
+    public List<MatchRow> findAll() {
+        return jdbc.query(SELECT_MATCH + " ORDER BY id", this::readMatch);
+    }
+
+    public MatchRow find(String matchId) {
+        return one(jdbc.query(SELECT_MATCH + " WHERE id = ?", this::readMatch, matchId));
+    }
+
+    /** Makes every other transaction that wants this row wait until ours has ended. */
+    public MatchRow findAndLock(String matchId) {
+        return one(jdbc.query(SELECT_MATCH + " WHERE id = ? FOR UPDATE", this::readMatch, matchId));
+    }
+
+    public void updateMatch(String matchId, long lastSeq, MatchState state) {
+        jdbc.update("""
+                UPDATE matches SET last_seq = ?, run = ?, status = ?, state = ?::jsonb, version = version + 1
+                WHERE id = ?
+                """, lastSeq, state.run(), status(state), json.writeValueAsString(state), matchId);
+    }
+
+    /** Returns the ball with the time at which it was stored. */
+    public Ball insertBall(Ball ball) {
+        // clock_timestamp() is the time right now. now() would be when the transaction began, before the lock.
+        OffsetDateTime createdAt = jdbc.queryForObject("""
+                INSERT INTO balls (match_id, seq, run, innings, over_no, ball_in_over, legal, payload, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, clock_timestamp())
+                RETURNING created_at
+                """, OffsetDateTime.class,
+                ball.matchId(), ball.seq(), ball.run(), ball.innings(), ball.over(), ball.ballInOver(),
+                ball.legal(), json.writeValueAsString(ball));
+        return ball.withCommentaryAndTime(null, createdAt.toInstant());
+    }
+
+    /** Balls with since < seq <= latest, oldest first. */
+    public List<Ball> findBalls(String matchId, long since, long latest) {
+        return jdbc.query("""
+                SELECT payload, commentary, created_at FROM balls
+                WHERE match_id = ? AND seq > ? AND seq <= ? ORDER BY seq
+                """, this::readBall, matchId, since, latest);
+    }
+
+    /** 0 if the match has no balls yet. */
+    public long oldestSeq(String matchId) {
+        return jdbc.queryForObject("SELECT coalesce(min(seq), 0) FROM balls WHERE match_id = ?", Long.class, matchId);
+    }
+
+    /** Keeps the newest balls and all balls of the current run. Returns how many were deleted. */
+    public int deleteOldBalls(String matchId, int keepNewest) {
+        return jdbc.update("""
+                DELETE FROM balls USING matches
+                WHERE matches.id = ? AND balls.match_id = matches.id
+                  AND balls.seq <= matches.last_seq - ? AND balls.run < matches.run
+                """, matchId, keepNewest);
+    }
+
+    private MatchRow one(List<MatchRow> rows) {
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "There is no match with this id.");
+        }
+        return rows.getFirst();
+    }
+
+    private String status(MatchState state) {
+        return state.phase().name().toLowerCase(Locale.ROOT);
+    }
+
+    private MatchRow readMatch(ResultSet row, int number) throws SQLException {
+        return new MatchRow(row.getString("id"), row.getString("title"), row.getString("team_a"),
+                row.getString("team_b"), row.getLong("last_seq"),
+                json.readValue(row.getString("state"), MatchState.class));
+    }
+
+    private Ball readBall(ResultSet row, int number) throws SQLException {
+        Instant ts = row.getObject("created_at", OffsetDateTime.class).toInstant();
+        return json.readValue(row.getString("payload"), Ball.class)
+                .withCommentaryAndTime(row.getString("commentary"), ts);
+    }
+}

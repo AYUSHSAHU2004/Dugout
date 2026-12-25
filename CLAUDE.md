@@ -30,6 +30,7 @@ External tests use it. Never rename a path, field or status code.
 - `POST /api/auth/signup` `{email,password,name}` -> 201 `{token,user}`
 - `POST /api/auth/login` `{email,password}` -> 200 `{token,user}`
 - `GET /api/matches` -> 200 `{"matches":[...]}`
+- `GET /api/matches/{id}` -> 200, the full scorecard of the current run
 - `GET /api/matches/{id}/balls?since=<seq>` -> 200 `{"balls":[...],"oldestSeq":<seq>,"latestSeq":<seq>}` ascending by seq, only seq > since. since=0 returns everything retained.
 - `WS /ws?matchId=<id>&since=<seq>`
 - `POST /api/matches/{id}/predictions` `{innings,over,bucket}`, bucket is `"0-5"` | `"6-10"` | `"11+"` -> 201

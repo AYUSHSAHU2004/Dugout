@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 3 finished. Phase 4 not started.
+Status: Phase 4 finished. Phase 5 not started.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -10,7 +10,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 1. Skeleton
 - [x] 2. Auth
 - [x] 3. Score engine
-- [ ] 4. Simulator + storage + REST
+- [x] 4. Simulator + storage + REST
 - [ ] 5. WebSocket hub
 - [ ] 6. Deploy
 - [ ] 7. Live UI
@@ -31,6 +31,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 1: Spring Boot app with GET /api/health, JSON errors and SPA fallback; Flyway V1 with 8 tables; React + Tailwind placeholder page; Dockerfile; docker-compose.yml; CI workflow; 16 backend tests on a real PostgreSQL
 - Phase 2: signup, login, JWT with fan and admin roles, admin seeding, failed-login rate limit in Redis; 49 backend tests in total
 - Phase 3: scoring engine in plain Java; 25 tests, including a hand-scored 2-over fixture and 500 random matches; 74 backend tests in total
+- Phase 4: ball generator, advanceBall, always-live demo match with a lease, hourly cleanup, matches, scorecard, balls and simulate endpoints; 102 backend tests in total
 
 ## Decisions
 
@@ -87,10 +88,25 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - 4 and 6 off the bat always count as boundaries. An all-run four is not modelled.
 - Impossible balls are refused with an exception, for example bowled on a wide.
 
+## Phase 4 decisions
+
+- payload in the balls table holds the ball JSON. The commentary and ts fields are read from their own columns, so adding commentary later never rewrites the ball.
+- ts is taken from the database just before the commit, while the row is locked, so it rises together with seq.
+- GET /balls reads latestSeq first and returns balls up to exactly that seq. So latestSeq always matches the last ball in a full answer.
+- For a match without balls, oldestSeq and latestSeq are 0.
+- The lease is one INSERT ... ON CONFLICT DO UPDATE statement. It creates, renews or takes over the lease, using only the database's clock.
+- nextPrediction is the next over that has not started. Between two overs that is the over about to start. It is never null, because after the last over comes innings 1 over 1 of the next run.
+- Cleanup runs once an hour, so between two cleanups there can be up to about 1440 balls more than the limit.
+- The generator never creates a wicket on the winning run.
+- In the tests the demo match bowls one ball at startup and then stays still.
+
 ## Known issues
 
-- POST /api/matches/{id}/simulate is a STUB. It checks the role and always returns {"balls":[]}, even for an unknown match. Phase 4 replaces it.
-- Phase 4: the simulator should not create a wicket on the winning ball, because the engine ignores it and the ball JSON would then disagree with the score.
+- Phase 5: two simultaneous advanceBall calls commit in order, but their events can be published in the other order. The WebSocket hub must send balls by seq and not by the order in which events arrive.
+- Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
+- While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
+- An over offered for prediction may never be bowled if the innings ends early. Phase 8 must decide what happens to those predictions.
+- On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
 - Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
@@ -102,7 +118,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Next
 
-- Phase 4 (simulator + storage + REST), when its prompt is pasted.
+- Phase 5 (WebSocket hub), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -173,3 +189,24 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 1. *Why is the engine separate from Spring and the database?* The rules can be tested in milliseconds, and the same balls always give the same score. The simulator only decides what happens on a ball. The engine alone decides what it means.
 2. *Why store legal balls and not "12.4"?* "12.4" means 12 overs and 4 balls, not the number 12.4. 98 runs in 76 balls is 7.74 an over, but 98 / 12.4 gives 7.90, which is wrong. The text is made only for display.
 3. *How do you know the scoring is right?* Three ways: a test for each rule, two overs scored by hand and compared field by field, and 500 random matches where the totals must agree after every ball. Breaking eight rules on purpose made the tests fail each time.
+
+## EXPLAIN: Phase 4
+
+**What was built.** The demo match runs by itself, one ball every 2.5 seconds, forever. Every ball is stored in PostgreSQL. Fans can read matches, scorecards and balls over REST, and the admin can add balls.
+
+**How the data flows.**
+
+1. Every 2.5 seconds DemoSimulator.tick runs. It first asks SimLease whether this instance may simulate. If not, it does nothing.
+2. MatchService.advanceBall opens one transaction. It reads the match row with SELECT ... FOR UPDATE, which locks it. If the match is complete, it starts the next run with the teams swapped.
+3. DeliveryGenerator invents a ball. ScoreEngine.apply works out the new score.
+4. The ball is stored with seq = last_seq + 1, and the match row gets the new state and last_seq. Then the transaction commits, so either both are saved or neither.
+5. Only after the commit is BallCommitted published. Phase 5 will listen to it.
+6. GET /api/matches/{id}/balls?since=N reads the balls after N in seq order.
+
+**Why a lease and not just @Scheduled on every instance.** @Scheduled knows nothing about other instances. With two instances, both would bowl every 2.5 seconds, so the match would run at double speed. The row lock would still keep seq correct, but the pace would be wrong. With the lease, all instances tick, but only the holder bowls. If the holder dies, it stops renewing, the lease expires after 5 seconds, and another instance takes over without anyone doing anything. A fixed setting such as "instance 1 simulates" would stop the match when instance 1 dies.
+
+**Questions an interviewer may ask.**
+
+1. *How can seq have no gaps and no repeats, even with parallel calls?* Each call locks the match row, so they take turns. Each reads the last_seq that the one before committed. If something fails, the ball and last_seq roll back together. The primary key (match_id, seq) is a second safety net.
+2. *Why fixed rate and not fixed delay?* Fixed delay waits 2.5 seconds after the work ends, so slow work makes the gap longer. Fixed rate measures from start to start.
+3. *What if an instance freezes, loses the lease, and then wakes up in the middle of a tick?* It might bowl one extra ball. The row lock still gives that ball the next seq, so nothing breaks. The lease controls the pace. The lock protects the data.
