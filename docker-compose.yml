@@ -1,0 +1,55 @@
+name: krikbuzz
+
+# Works without a .env file. The default password is only for this local database,
+# which is reachable from this computer alone.
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
+      DB_USER: ${DB_USER:-krikbuzz}
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+
+  postgres:
+    image: postgres:17-alpine
+    # 5433 and 6380 on this computer, so a local PostgreSQL or Redis does not clash.
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: krikbuzz
+      POSTGRES_USER: ${DB_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h makes this wait for the real server, not the temporary one used during first setup.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

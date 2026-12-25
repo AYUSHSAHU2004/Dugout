@@ -128,4 +128,11 @@ Never resend a "ball" message. A live ball has `"commentary":null`; later replay
 - Three separate uses, each with its own settings: LLM_COMMENTARY_*, LLM_ASK_*, LLM_MODERATION_*.
 - Each has BASE_URL, API_KEY, MODEL, RPM and RPD.
 - The app must start and run without any key, using fallbacks.
-- Commentary uses a pre-generated AI commentary bank, plus live LLM calls within a budget. Built in Phase 10.
+
+### Commentary (built in Phase 10)
+
+- Two layers: a pre-generated AI commentary bank, and live LLM lines. Live lines are used when fans are watching and budget remains.
+- The server picks a bank line by what actually happened on that ball (outcome, extra type or wicket kind, shot, zone) and fills in only the names from that ball's data.
+- Bank lines contain no numbers.
+- README must describe both layers honestly.
+- After every reconnect, once the client has caught up, the UI calls GET /balls?since=<lastSeq - 10> and only fills in missing commentary on balls it already has. It must not add those balls to the feed again.
