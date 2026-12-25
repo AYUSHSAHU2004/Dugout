@@ -42,7 +42,7 @@ public abstract class IntegrationTest {
     }
 
     @LocalServerPort
-    int port;
+    protected int port;
 
     protected RestTestClient http;
 

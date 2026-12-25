@@ -1,0 +1,9 @@
+{
+  "name": "krikbuzz-loadtest",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

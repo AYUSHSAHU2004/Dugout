@@ -8,7 +8,7 @@ import java.util.List;
 public record MatchDetails(MatchSummary match, String result, String striker, String nonStriker, String bowler,
                            List<InningsCard> scorecard) {
 
-    static MatchDetails of(MatchRow match) {
+    public static MatchDetails of(MatchRow match) {
         MatchState state = match.state();
         List<InningsCard> scorecard = new ArrayList<>();
         scorecard.add(InningsCard.of(1, state.battingFirst().name(), state.firstInnings()));

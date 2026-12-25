@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 4 finished. Phase 5 not started.
+Status: Phase 5 finished. Phase 6 not started.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -11,7 +11,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 2. Auth
 - [x] 3. Score engine
 - [x] 4. Simulator + storage + REST
-- [ ] 5. WebSocket hub
+- [x] 5. WebSocket hub
 - [ ] 6. Deploy
 - [ ] 7. Live UI
 - [ ] 8. Predictions
@@ -32,6 +32,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 2: signup, login, JWT with fan and admin roles, admin seeding, failed-login rate limit in Redis; 49 backend tests in total
 - Phase 3: scoring engine in plain Java; 25 tests, including a hand-scored 2-over fixture and 500 random matches; 74 backend tests in total
 - Phase 4: ball generator, advanceBall, always-live demo match with a lease, hourly cleanup, matches, scorecard, balls and simulate endpoints; 102 backend tests in total
+- Phase 5: WebSocket hub at /ws with one loop for replay and live, Redis fan-out, 500 ms database safety net, presence, and tools/loadtest; 122 backend tests in total
 
 ## Decisions
 
@@ -100,12 +101,33 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - The generator never creates a wicket on the winning run.
 - In the tests the demo match bowls one ball at startup and then stays still.
 
+## Phase 5 decisions
+
+- The order on a connection is: hello, then reset if balls are missing, then the balls. hello.latestSeq is the last ball counted in the scorecard inside hello. Both come from the same database row.
+- "Latest" for a new connection is the last seq in the database, not in the ring. So a fan who comes from another instance that is slightly ahead is not treated as being from the future.
+- A fan who falls more than 3000 balls behind while connected also gets a reset, because the check is inside the sending loop.
+- Each ball is published to Redis on its own virtual thread. With Redis down a publish waits 2 seconds, and that must not slow down the match. Messages can then arrive in the wrong order, which the ingest rule handles.
+- If Redis is down when the app starts, the app starts anyway and tries to listen again every 5 seconds.
+- WebSocket compression is off. It would compress the same ball again for every fan and keep a buffer in memory for each.
+- /ws accepts connections from any website. The feed is public and uses no cookies, so there is nothing to steal.
+- A since that is not a whole number, is negative, or is too big for a 64-bit number is closed with 4400. A matchId that is missing is closed with 4404.
+- The server closes a fan with 1001 when nothing was heard for 60 seconds.
+- Load test on this laptop, 60 seconds, app and script both in Docker so that they share one clock. 50 clients: p50 19 ms, p95 37 ms, max 44 ms. 500 clients: p50 141 ms, p95 279 ms, max 375 ms. No gap or duplicate, and all 10 clients that went offline got their missed balls first.
+- Also checked by hand: Redis stopped for 20 seconds during the match (no ball lost, still about 2.6 seconds between balls), app started with Redis down, a client that never answers pings (dropped after 62 seconds), and since=0 after old balls were deleted (reset, then the rest).
+- The load script watches for `seconds`, then 15 seconds offline, then 10 seconds after the reconnect. Balls from before a reconnect do not count in the delay numbers.
+
 ## Known issues
 
-- Phase 5: two simultaneous advanceBall calls commit in order, but their events can be published in the other order. The WebSocket hub must send balls by seq and not by the order in which events arrive.
+- Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
+- Phase 10: the ring keeps the ball as it was when it was bowled, with "commentary":null. When a line is saved, the ball in the ring must be replaced, or a replay over the WebSocket would not include it.
+- The WebSocket replays at most the newest 3000 balls (the ring). GET /balls can return a few more, because the database is cleaned up only once an hour and sandbox is never cleaned up.
+
 - Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
 - While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
 - An over offered for prediction may never be bowled if the innings ends early. Phase 8 must decide what happens to those predictions.
+- From Windows, the load script measures a moving clock offset (316 ms at the start, 136 ms at the end of one run), because of Docker's clock on this laptop. The order checks are still right, but the delays are only reliable when the script also runs in Docker, or against the live server.
+- The load script corrects for the web server's clock. In Phase 6, if the database runs on another machine with a different clock, the delays are off by that difference.
+- A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
 - On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
@@ -118,7 +140,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Next
 
-- Phase 5 (WebSocket hub), when its prompt is pasted.
+- Phase 6 (Deploy), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -210,3 +232,31 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 1. *How can seq have no gaps and no repeats, even with parallel calls?* Each call locks the match row, so they take turns. Each reads the last_seq that the one before committed. If something fails, the ball and last_seq roll back together. The primary key (match_id, seq) is a second safety net.
 2. *Why fixed rate and not fixed delay?* Fixed delay waits 2.5 seconds after the work ends, so slow work makes the gap longer. Fixed rate measures from start to start.
 3. *What if an instance freezes, loses the lease, and then wakes up in the middle of a tick?* It might bowl one extra ball. The row lock still gives that ball the next seq, so nothing breaks. The lease controls the pace. The lock protects the data.
+
+## EXPLAIN: Phase 5
+
+**What was built.** /ws sends every ball to every connected fan. A fan who reconnects with the last seq they have gets exactly the balls they missed, and then the live ones.
+
+**The classes.**
+
+- BallPublisher sends each new ball to Redis.
+- MatchFeeds receives balls from Redis and holds one MatchFeed per match. It also runs the 500 ms database check and sends presence.
+- MatchFeed holds the newest 3000 balls as finished JSON (the ring) and the set of connected fans.
+- LiveClient is one connected fan: the seq of the last ball sent, a small queue for other messages, and one virtual thread that sends.
+- LiveSocketHandler checks matchId and since when a fan connects, and tells the LiveClient when the fan leaves.
+
+**How the data flows.**
+
+1. advanceBall commits a ball and publishes BallCommitted. BallPublisher turns the ball into JSON once and sends {matchId, seq, json} to the Redis channel "balls".
+2. Every instance, including the one that bowled, gets it and calls MatchFeed.ingest. If it is the next seq, it is added. If it is old, it is ignored. If balls are missing before it, they are read from the database first.
+3. MatchFeed then wakes every LiveClient. Waking only gives a signal. It never waits for a fan.
+4. Each LiveClient thread sends all balls in the ring after lastSentSeq, in order. Then it sends one other message if there is one, and looks for balls again. With nothing left to do, it sleeps until the next signal or ping.
+5. When anything fails or the fan leaves, the thread ends. Its finally block removes the fan from the feed and closes the socket. The queue and lastSentSeq belong to the LiveClient, so they go with it.
+
+**Why there can be no gap between replay and live.** There is no replay code and live code, only one loop: "send everything after lastSentSeq". A fan with since=100 starts with lastSentSeq=100. If ball 105 is bowled while 101 to 104 are being sent, it is in the ring, and the loop reaches it in its turn. The fan joins the feed before the loop first looks at the ring, so a ball is either already in the ring at that first look, or its signal makes the loop run again.
+
+**Questions an interviewer may ask.**
+
+1. *How does a reconnecting fan get missed balls?* The browser remembers the last seq and connects with since=seq. The server sets that fan's lastSentSeq to it, and the normal sending loop does the rest. If the balls are older than the ring, the fan first gets a reset message, so the UI knows that there is a hole.
+2. *What happens if Redis goes down?* Balls are still committed to PostgreSQL. Every instance asks the database for newer balls every 500 ms, so fans get them up to about half a second later. When Redis is back, old messages are ignored because their seq is not new.
+3. *What if one fan has a very slow phone?* Only that fan's thread waits. Other threads never write to that socket, and the queue for other messages drops its oldest when it is full. If one send takes more than 5 seconds, that fan is disconnected and can come back with since. Balls need no queue per fan, because all fans read the same ring.

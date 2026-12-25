@@ -1,0 +1,90 @@
+package com.krikbuzz.live;
+
+import com.krikbuzz.match.Ball;
+import com.krikbuzz.match.MatchStore;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The newest balls of one match, ready to send, and the fans connected to it on this instance. */
+public class MatchFeed {
+
+    private static final int RING_SIZE = 3000;
+
+    private final String matchId;
+    private final MatchStore store;
+    private final JsonMapper json;
+
+    // seq -> ball JSON, sorted by seq. Fans can read it while a ball is being added.
+    private final ConcurrentSkipListMap<Long, String> ring = new ConcurrentSkipListMap<>();
+    private final Set<LiveClient> clients = ConcurrentHashMap.newKeySet();
+
+    // The newest ball in the ring. Only used inside the synchronized methods.
+    private long lastSeq;
+
+    MatchFeed(String matchId, long latestSeq, MatchStore store, JsonMapper json) {
+        this.matchId = matchId;
+        this.store = store;
+        this.json = json;
+        this.lastSeq = Math.max(0, latestSeq - RING_SIZE);
+        catchUp();
+    }
+
+    /** Takes a ball from Redis. Balls may arrive twice, late or in the wrong order. */
+    synchronized void ingest(long seq, String ballJson) {
+        if (seq <= lastSeq) {
+            return;
+        }
+        if (seq > lastSeq + 1) {
+            appendFromDatabase(seq - 1);
+        }
+        append(seq, ballJson);
+        clients.forEach(LiveClient::wakeUp);
+    }
+
+    /** Takes every ball that is in the database but not in the ring. */
+    synchronized void catchUp() {
+        long before = lastSeq;
+        appendFromDatabase(Long.MAX_VALUE);
+        if (lastSeq > before) {
+            clients.forEach(LiveClient::wakeUp);
+        }
+    }
+
+    private void appendFromDatabase(long upToSeq) {
+        for (Ball ball : store.findBalls(matchId, lastSeq, upToSeq)) {
+            append(ball.seq(), json.writeValueAsString(ball));
+        }
+    }
+
+    private void append(long seq, String ballJson) {
+        ring.put(seq, ballJson);
+        lastSeq = seq;
+        // Drop what is now too old.
+        ring.headMap(seq - RING_SIZE, true).clear();
+    }
+
+    /** All balls in the ring with a higher seq, oldest first. */
+    Map<Long, String> ballsAfter(long seq) {
+        return ring.tailMap(seq, false);
+    }
+
+    /** For everything that is not a ball: chat, commentary, leaderboard, presence. */
+    public void broadcast(String message) {
+        clients.forEach(client -> client.offer(message));
+    }
+
+    void join(LiveClient client) {
+        clients.add(client);
+    }
+
+    void leave(LiveClient client) {
+        clients.remove(client);
+    }
+
+    int clientCount() {
+        return clients.size();
+    }
+}
