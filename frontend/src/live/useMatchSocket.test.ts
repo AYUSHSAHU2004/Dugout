@@ -243,3 +243,12 @@ test('a failed first load shows an error and works again by itself', async () =>
   expect(result.current.error).toBeNull()
   expect(seqs(result)).toEqual([1, 2, 3, 4, 5])
 })
+
+test('chat messages that arrive together are all kept', async () => {
+  const result = await openLive()
+  await act(async () => {
+    sockets[0].send({ type: 'chat', id: 1, text: 'one' })
+    sockets[0].send({ type: 'chat', id: 2, text: 'two' })
+  })
+  expect(result.current.chat.map((message) => message.text)).toEqual(['one', 'two'])
+})

@@ -25,7 +25,9 @@ After the database expires, it cannot be used. Render deletes it 14 days later. 
 2. In the [Render Dashboard](https://dashboard.render.com), click **New > Blueprint**.
 3. Click **Connect** next to the `Dugout` repository. If it is not in the list, let Render read it on GitHub first.
 4. Blueprint name: `krikbuzz`. Branch: `main`. Leave the Blueprint path empty.
-5. Type the values for `ADMIN_EMAIL` and `ADMIN_PASSWORD` (8 to 72 characters). Render asks for them only this once.
+5. Type the values Render asks for. It asks only this once.
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD` (8 to 72 characters).
+   - `LLM_COMMENTARY_API_KEY`, `LLM_ASK_API_KEY` and `LLM_MODERATION_API_KEY`: the Groq key. It can be the same one three times.
 6. Check that the list shows exactly the three services from the table above, all new. If Render offers to use existing services, choose to create new ones.
 7. Click **Deploy Blueprint**. The first build takes several minutes.
 8. On the Blueprint's **Settings** page, set **Auto Sync** to **No**. Otherwise a push that changes `render.yaml` would change the services by itself.
@@ -41,8 +43,30 @@ After the database expires, it cannot be used. Render deletes it 14 days later. 
 | JWT_SECRET | Render makes a random value once and keeps it. A new value logs everybody out. |
 | ADMIN_EMAIL, ADMIN_PASSWORD | Typed in by hand. |
 | PORT | Set by Render (10000). |
+| LLM_COMMENTARY_API_KEY, LLM_ASK_API_KEY, LLM_MODERATION_API_KEY | Typed in by hand. |
+| LLM_*_BASE_URL, LLM_*_MODEL, LLM_*_REASONING_EFFORT, LLM_*_RPM, LLM_*_RPD | render.yaml. See below. |
 
 To change the admin password: open krikbuzz-live > **Environment**, change `ADMIN_PASSWORD`, and save with a deploy. The app updates the admin account when it starts.
+
+### AI provider
+
+There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same six variables, for example `LLM_ASK_MODEL`.
+
+| Variable | Meaning |
+|---|---|
+| LLM_*_BASE_URL | Address of any OpenAI-compatible provider, up to and including `/v1` |
+| LLM_*_API_KEY | The key. If it is empty, that use has its fallback and the app works without it. |
+| LLM_*_MODEL | Name of the model |
+| LLM_*_REASONING_EFFORT | The lowest setting this model knows (`none` or `low`). Empty: it is not sent. |
+| LLM_*_RPM, LLM_*_RPD | Our own limit of calls per minute and per day. 0 switches the use off. |
+
+The values in render.yaml are for Groq's free plan, which allows 10 calls a minute and 100 a day for each model. That is why each use has a model of its own, and why our limits are 8 and 90.
+
+To change the provider, change these variables and nothing else. Do it in render.yaml, because a manual sync of the Blueprint sets them back to what is written there. Only the keys are changed in the dashboard.
+
+The log line `LLM MODERATION: ok, 260 ms, ...` shows that it works. `REFUSED` means a wrong key, model or setting.
+
+### Network
 
 The database and Redis accept no connections from the internet. Only services in the same Render workspace and region can reach them.
 

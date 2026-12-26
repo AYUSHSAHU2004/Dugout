@@ -60,3 +60,40 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # AI. See "AI provider" in DEPLOY.md. The app also runs while the keys are empty.
+      - key: LLM_COMMENTARY_API_KEY
+        sync: false
+      - key: LLM_COMMENTARY_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_COMMENTARY_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_COMMENTARY_REASONING_EFFORT
+        value: low
+      - key: LLM_COMMENTARY_RPM
+        value: "8"
+      - key: LLM_COMMENTARY_RPD
+        value: "90"
+      - key: LLM_ASK_API_KEY
+        sync: false
+      - key: LLM_ASK_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_ASK_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_ASK_REASONING_EFFORT
+        value: low
+      - key: LLM_ASK_RPM
+        value: "8"
+      - key: LLM_ASK_RPD
+        value: "90"
+      - key: LLM_MODERATION_API_KEY
+        sync: false
+      - key: LLM_MODERATION_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODERATION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: LLM_MODERATION_REASONING_EFFORT
+        value: "none"
+      - key: LLM_MODERATION_RPM
+        value: "8"
+      - key: LLM_MODERATION_RPD
+        value: "90"

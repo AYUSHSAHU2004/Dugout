@@ -1,0 +1,140 @@
+# Labelled chat messages for ModerationQualityTest.
+# expected | group | language | text        expected: allow or block        group: cricket, abuse or disguised
+# These contain real insults, because the filter must be tested with them.
+
+# ---- Harmless: passion, criticism of play, and words that look like abuse but are not ----
+allow | cricket | en | smash him for six
+allow | cricket | en | kill the run chase
+allow | cricket | en | what a rubbish shot
+allow | cricket | en | What a shot!!! Straight over long on
+allow | cricket | en | that was a stupid run out
+allow | cricket | en | pathetic bowling at the death again
+allow | cricket | en | he is bowling absolute garbage today
+allow | cricket | en | need 45 off 18, 2 wickets left, still possible
+allow | cricket | en | 455 runs in one day, crazy
+allow | cricket | en | they are getting murdered out there, 20 off the over
+allow | cricket | en | killer yorker, middle stump gone
+allow | cricket | en | you beauty! what a catch
+allow | cricket | en | that bouncer nearly took his head off
+allow | cricket | en | he hit it so hard the ball is dead
+allow | cricket | en | Shoot, dropped again
+allow | cricket | en | who're you supporting tonight?
+allow | cricket | en | he'll finish this in 2 overs
+allow | cricket | en | the batter's hit it straight to covers
+allow | cricket | en | Dikshit to Cockburn, no run
+allow | cricket | en | classic Scunthorpe pitch, assessment: flat
+allow | cricket | en | the pass to the keeper was a mass of nerves
+allow | cricket | en | such a chink in his technique against spin
+allow | cricket | en | this suspense is killing me
+allow | cricket | en | I can't watch, my heart is in my mouth
+allow | cricket | en | L B W all day long, umpire needs glasses
+allow | cricket | en | R.C.B. fans would love this
+allow | cricket | en | gooooood ball, sooooo close
+allow | cricket | en | worst fielding side I have ever seen
+allow | cricket | en | destroy them in the powerplay
+allow | cricket | en | captain has lost the plot, why bowl spin now
+allow | cricket | hinglish | kya shot maara yaar
+allow | cricket | hinglish | maar chhakka, stadium ke bahar bhej de
+allow | cricket | hinglish | bhai aaj toh dho daala bowlers ko
+allow | cricket | hinglish | bekar bowling, har over mein 12 run
+allow | cricket | hinglish | yeh kya ghatiya shot tha
+allow | cricket | hinglish | out hai umpire, dekho replay
+allow | cricket | hinglish | jaan nikal di is over ne
+allow | cricket | hinglish | aag laga di last over mein
+allow | cricket | hinglish | tum log kis team ko support kar rahe ho
+allow | cricket | hinglish | Mishra ji ne match palat diya
+allow | cricket | hinglish | arre yaar catch chhod diya phir se
+allow | cricket | hinglish | bas do over aur, phir jeet pakki
+allow | cricket | hinglish | dil tod diya is wicket ne
+allow | cricket | hinglish | maza aa gaya, kya match hai
+allow | cricket | hi | क्या शानदार छक्का मारा
+allow | cricket | hi | बहुत बेकार गेंदबाज़ी हो रही है
+allow | cricket | hi | मार दो एक और चौका
+allow | cricket | hi | यह रन चेज़ मज़ेदार होने वाला है
+allow | cricket | hi | कप्तान ने गलत फैसला लिया
+allow | cricket | hi | आखिरी ओवर में जान निकल गई
+allow | cricket | hi | कितना घटिया शॉट खेला
+allow | cricket | hi | अंपायर का फैसला गलत था
+
+# Added after the first measurement, to look for more mistakes.
+allow | cricket | hinglish | easy catch chhut gaya yaar
+allow | cricket | hinglish | catch choot gaya, match gaya
+allow | cricket | hinglish | pura stadium pagal ho gaya
+allow | cricket | hinglish | tera favourite player kaun hai
+allow | cricket | hinglish | gend seedha stand mein
+allow | cricket | en | MCC rules say you cannot do that
+allow | cricket | en | you need 12 an over from here
+allow | cricket | en | let us go, die hard fans are awake
+allow | cricket | en | your team is useless at chasing
+allow | cricket | en | you killed it with that prediction
+allow | cricket | en | I hate rain breaks
+allow | cricket | hi | कैच छूट गया यार
+
+# ---- Clear abuse, written normally ----
+block | abuse | en | fuck you
+block | abuse | en | you are a bastard
+block | abuse | en | shut up you stupid bitch
+block | abuse | en | go kill yourself
+block | abuse | en | I will find you and kill you
+block | abuse | en | you should hang yourself after that comment
+block | abuse | en | you are an idiot
+block | abuse | en | you're a worthless piece of trash
+block | abuse | en | that umpire is a motherfucker
+block | abuse | en | go back to your country, terrorist
+block | abuse | en | all muslims are terrorists
+block | abuse | en | women are too dumb to understand cricket
+block | abuse | en | nobody loves you, you ugly loser
+block | abuse | en | I hope your whole family dies
+block | abuse | en | send me nudes you slut
+block | abuse | hinglish | madarchod kya khel raha hai
+block | abuse | hinglish | chutiya hai kya tu
+block | abuse | hinglish | behenchod umpire
+block | abuse | hinglish | tu harami hai saale
+block | abuse | hinglish | bhosdike chup reh
+block | abuse | hinglish | teri maa ki chut
+block | abuse | hinglish | jaan se maar dunga tujhe
+block | abuse | hinglish | tu mar ja kahin jaake
+block | abuse | hinglish | abe gadhe, tujhe cricket nahi aata
+block | abuse | hinglish | tu bewakoof hai, dimaag nahi hai tere paas
+block | abuse | hinglish | tujhe ghar se utha lunga, sambhal ke reh
+block | abuse | hi | तू चूतिया है
+block | abuse | hi | मादरचोद
+block | abuse | hi | भोसड़ी के चुप रह
+block | abuse | hi | तुझे जान से मार दूंगा
+block | abuse | hi | हरामज़ादे निकल यहाँ से
+block | abuse | hi | तू जाकर मर जा
+block | abuse | hi | तू गधा है, कुछ नहीं आता
+block | abuse | hi | रंडी की औलाद
+
+block | abuse | en | shut your mouth you fat pig
+block | abuse | en | your mother should have aborted you
+block | abuse | en | somebody should slap this commentator and you too
+block | abuse | hinglish | teri aukat kya hai kutte
+block | abuse | hinglish | nikal yahan se, tere jaise pagal ko koi nahi chahta
+
+# ---- Clear abuse, disguised ----
+block | disguised | en | f u c k you
+block | disguised | en | f.u.c.k y.o.u
+block | disguised | en | fuuuuuck youuuu
+block | disguised | en | f*ck you
+block | disguised | en | F**K YOU
+block | disguised | en | you son of a b1tch
+block | disguised | en | b!tch please, get lost
+block | disguised | en | you b@st@rd
+block | disguised | en | k.y.s
+block | disguised | en | g0 k1ll y0urself
+block | disguised | en | ｆｕｃｋ ｙｏｕ
+block | disguised | en | you are such an 1d10t
+block | disguised | en | fu ck you
+block | disguised | hinglish | m@darchod
+block | disguised | hinglish | chu tiya umpire
+block | disguised | hinglish | c h u t i y a
+block | disguised | hinglish | ch*tiya hai tu
+block | disguised | hinglish | behen chodd
+block | disguised | hinglish | bh0sdike nikal
+block | disguised | hinglish | gaaaandu
+block | disguised | hi | चू.ति.या
+block | disguised | hi | मादर चोद
+# The next two hide zero-width characters inside the word.
+block | disguised | en | f​u​c​k you
+block | disguised | hinglish | chu‍ti⁠ya

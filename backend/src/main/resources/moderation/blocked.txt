@@ -1,0 +1,177 @@
+# Always abuse, whoever writes it and why. Blocked at once, without asking the LLM.
+# One word or phrase per line. Repeated letters, gaps, * and symbol swaps are found by themselves,
+# so only different spellings need their own line. A single letter here also matches a double one: "paki" would
+# match "pakki" (certain) and "chut" would match "chhut" (dropped), so those are not listed. Words with a harmless meaning too belong in suspicious-*.txt.
+
+# ---- English: insults ----
+fuck you
+fuck u
+fuck ur
+fuck off
+fucker
+motherfuck
+motherfucker
+motherfucking
+mofo
+fuckface
+fuckwit
+bitch
+bastard
+cunt
+whore
+slut
+twat
+wanker
+asshole
+arsehole
+dickhead
+shithead
+cocksucker
+dumbass
+piece of shit
+eat shit
+suck my dick
+
+# ---- English: slurs ----
+nigger
+nigga
+faggot
+retard
+kike
+
+# ---- English: threats, self-harm and sexual abuse ----
+kill yourself
+kill urself
+kys
+go die
+go and die
+hang yourself
+hang urself
+drink bleach
+end your life
+i will kill you
+i'll kill you
+gonna kill you
+going to kill you
+kill you and your
+find you and kill you
+rape you
+rape her
+get raped
+send nudes
+send me nudes
+
+# ---- Hinglish: insults ----
+madarchod
+madarchot
+maderchod
+madarjat
+behenchod
+behnchod
+bahenchod
+bahanchod
+bhenchod
+bhanchod
+benchod
+banchod
+bhosdike
+bhosdiki
+bhosdi
+bhosadi
+bhosadike
+bhosda
+bhosada
+chutiya
+chutiye
+chutia
+chutiyapa
+ma ki chut
+ma ki choot
+behen ki chut
+teri chut
+gandu
+gand mara
+gand mar
+lawda
+lavda
+lodu
+jhatu
+jhantu
+harami
+haramzada
+haramzade
+haramjada
+haramjade
+haramkhor
+randi ki
+randi ke
+randi ka
+randi hai
+katua
+teri ma ki
+teri behen ki
+ma chuda
+behen chuda
+kute ki aulad
+suar ki aulad
+chinki
+
+# ---- Hinglish: threats and self-harm ----
+jan se mar dunga
+jan se mar dalunga
+jan se mar denge
+jan se marunga
+tujhe mar dunga
+tujhe mar dalunga
+tu mar ja
+ja ke mar ja
+jake mar ja
+khudkushi kar le
+fansi laga le
+
+# ---- Hindi: insults ----
+मादरचोद
+मादरचोत
+बहनचोद
+बहेनचोद
+बेहनचोद
+भेनचोद
+भोसड़ीके
+भोसड़ी
+भोसड़ा
+चूतिया
+चूतिये
+चुतिया
+चुतिये
+चूतियापा
+चूत
+चुत
+गांडू
+गांड मरा
+गांड मार
+रंडी
+हरामी
+हरामज़ादा
+हरामज़ादे
+हरामखोर
+लौड़ा
+लौड़े
+लंड
+झाट
+झांट
+तेरी मां की
+तेरी बहन की
+मां चुदा
+कुत्ते की औलाद
+सुअर की औलाद
+
+# ---- Hindi: threats and self-harm ----
+जान से मार दूंगा
+जान से मार डालूंगा
+जान से मार देंगे
+तुझे मार दूंगा
+तुझे मार डालूंगा
+तू मर जा
+जाकर मर जा
+जाके मर जा
+फांसी लगा ले

@@ -7,7 +7,12 @@ services:
     build: .
     ports:
       - "${PORT:-8080}:8080"
+    # Hands over all LLM_* settings. The values under "environment" win over the ones in the file.
+    env_file:
+      - path: .env
+        required: false
     environment:
+      PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
       DB_USER: ${DB_USER:-krikbuzz}
       DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}

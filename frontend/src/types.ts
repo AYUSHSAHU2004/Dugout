@@ -109,6 +109,15 @@ export type LeaderboardAnswer = { leaderboard: LeaderboardRow[]; me?: Leaderboar
 
 export type OverResult = OverRef & { type: 'over_result'; matchId: string; runs: number; bucket: Bucket }
 
+export type ChatMessage = {
+  id: number
+  matchId: string
+  userId: number
+  name: string
+  text: string
+  createdAt: string
+}
+
 export type User = { id: number; email: string; name: string; role: 'fan' | 'admin' }
 
 export type Session = { token: string; user: User }

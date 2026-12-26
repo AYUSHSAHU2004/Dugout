@@ -2,6 +2,7 @@ import type {
   Ball,
   BallsResponse,
   Bucket,
+  ChatMessage,
   LeaderboardAnswer,
   MatchDetails,
   MyPredictions,
@@ -16,11 +17,13 @@ const TIMEOUT_MS = 10_000
 export class ApiError extends Error {
   status: number
   code: string
+  retryAfter: number | null // Seconds to wait, if the server said so.
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfter: number | null = null) {
     super(message)
     this.status = status
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
@@ -39,6 +42,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       response.status,
       body?.error ?? 'UNAVAILABLE',
       body?.message ?? 'The server is not available right now. Please try again.',
+      Number(response.headers.get('Retry-After')) || null,
     )
   }
   return body
@@ -86,6 +90,15 @@ export function getMyPredictions(matchId: string, token: string) {
 /** Public. With a token, the answer also has the fan's own row. */
 export function getLeaderboard(matchId: string, token?: string) {
   return request<LeaderboardAnswer>(`${matchPath(matchId)}/leaderboard`, { headers: tokenHeader(token) })
+}
+
+/** The newest 50 messages, oldest first. Public. */
+export function getChat(matchId: string) {
+  return request<{ messages: ChatMessage[] }>(`${matchPath(matchId)}/chat`)
+}
+
+export function sendChat(matchId: string, text: string, token: string) {
+  return post<ChatMessage>(`${matchPath(matchId)}/chat`, { text }, token)
 }
 
 export function simulate(matchId: string, count: number, token: string) {

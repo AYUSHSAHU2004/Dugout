@@ -22,10 +22,12 @@ export function findMistakes(isSignup: boolean, name: string, email: string, pas
   return errors
 }
 
-/** Someone who came from a match to predict goes back to that tab, everyone else to the live match. */
+/** Someone who came from a match to predict or to chat goes back to that tab, everyone else to the live match. */
 function pathAfterLogin() {
-  const matchId = new URLSearchParams(location.search).get('match')
-  return matchId ? `/matches/${encodeURIComponent(matchId)}#predict` : '/'
+  const query = new URLSearchParams(location.search)
+  const matchId = query.get('match')
+  const tab = query.get('tab') === 'chat' ? 'chat' : 'predict'
+  return matchId ? `/matches/${encodeURIComponent(matchId)}#${tab}` : '/'
 }
 
 type Props = { mode: 'login' | 'signup'; onLogIn: (session: Session) => void }

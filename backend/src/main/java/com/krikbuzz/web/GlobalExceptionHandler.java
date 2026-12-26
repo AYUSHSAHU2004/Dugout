@@ -2,6 +2,7 @@ package com.krikbuzz.web;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -27,7 +28,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> apiException(ApiException e) {
-        return error(e.getStatus(), e.getCode(), e.getMessage());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(e.getStatus());
+        if (e.getRetryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, e.getRetryAfterSeconds().toString());
+        }
+        return response.contentType(MediaType.APPLICATION_JSON).body(new ApiError(e.getCode(), e.getMessage()));
     }
 
     // SecurityConfig sends the next two here, so they look like every other error.

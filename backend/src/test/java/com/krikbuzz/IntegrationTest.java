@@ -1,12 +1,16 @@
 package com.krikbuzz;
 
 import com.krikbuzz.auth.AuthResponse;
+import com.krikbuzz.llm.FakeLlmClient;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.containers.GenericContainer;
@@ -21,9 +25,27 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "ADMIN_EMAIL=" + IntegrationTest.ADMIN_EMAIL,
         "ADMIN_PASSWORD=" + IntegrationTest.ADMIN_PASSWORD,
         // The demo match bowls one ball when the app starts and then stays still, so tests are not disturbed.
-        "SIM_INTERVAL_MS=3600000"
+        "SIM_INTERVAL_MS=3600000",
+        // Also hides the real keys in .env. Only moderation is set up, and FakeLlmClient answers for it.
+        "LLM_COMMENTARY_API_KEY=",
+        "LLM_ASK_API_KEY=",
+        "LLM_MODERATION_API_KEY=test-key",
+        "LLM_MODERATION_BASE_URL=http://llm.invalid",
+        "LLM_MODERATION_MODEL=test-model",
+        "LLM_MODERATION_RPM=1000",
+        "LLM_MODERATION_RPD=10000"
 })
 public abstract class IntegrationTest {
+
+    @TestConfiguration
+    static class NoRealLlm {
+
+        @Bean
+        @Primary
+        FakeLlmClient fakeLlmClient() {
+            return new FakeLlmClient();
+        }
+    }
 
     // These values exist only in the tests.
     protected static final String JWT_SECRET = "test-secret-that-is-at-least-32-bytes";
@@ -39,6 +61,14 @@ public abstract class IntegrationTest {
 
     static {
         Startables.deepStart(postgres, redis).join();
+    }
+
+    protected static void freezeRedis() {
+        redis.getDockerClient().pauseContainerCmd(redis.getContainerId()).exec();
+    }
+
+    protected static void unfreezeRedis() {
+        redis.getDockerClient().unpauseContainerCmd(redis.getContainerId()).exec();
     }
 
     @LocalServerPort

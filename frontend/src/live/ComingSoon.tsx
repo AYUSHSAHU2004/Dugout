@@ -1,5 +1,4 @@
 const TEXT = {
-  Chat: 'Soon you can talk to other fans here while the match goes on.',
   Ask: 'Soon you can ask questions about this match, such as who the top scorer is.',
 }
 

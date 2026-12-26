@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
-import type { Ball, LeaderboardRow, MatchDetails, OverResult } from '../types'
+import type { Ball, ChatMessage, LeaderboardRow, MatchDetails, OverResult } from '../types'
 
 export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 
 const FIRST_BALLS = 60 // Loaded over REST when the page opens.
 const MAX_BALLS = 600 // Kept in memory. The feed shows fewer.
+const MAX_CHAT = 200
 const FIRST_RETRY_MS = 500
 const MAX_RETRY_MS = 8000
 // The server sends presence every 5 seconds, so a longer silence means the connection is dead.
@@ -26,6 +27,7 @@ export function useMatchSocket(matchId: string) {
   const [connections, setConnections] = useState(0) // Goes up with every hello.
   const [overResult, setOverResult] = useState<OverResult | null>(null) // The newest one.
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[] | null>(null) // The newest one.
+  const [chat, setChat] = useState<ChatMessage[]>([]) // The newest ones since the page was opened.
   const lastSeq = useRef(0)
   const retryNow = useRef(() => {})
 
@@ -168,6 +170,9 @@ export function useMatchSocket(matchId: string) {
         case 'leaderboard':
           setLeaderboard(message.leaderboard)
           break
+        case 'chat':
+          setChat((messages) => [...messages, message].slice(-MAX_CHAT))
+          break
         case 'presence':
           setFans(message.count)
           break
@@ -308,7 +313,7 @@ export function useMatchSocket(matchId: string) {
   }, [matchId])
 
   return {
-    balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard,
+    balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard, chat,
     retry: () => retryNow.current(),
   }
 }

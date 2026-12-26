@@ -38,16 +38,19 @@ test('a taken email is shown at the email field', async () => {
   expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toBe(error.id)
 })
 
-test('a fan who came from a match goes back to its Predict tab, also by way of the signup page', async () => {
-  history.pushState(null, '', '/login?match=sandbox')
+test.each([
+  ['?match=sandbox', '#predict'],
+  ['?match=sandbox&tab=chat', '#chat'],
+])('a fan who came from a match with %s goes back to %s, also by way of the signup page', async (query, hash) => {
+  history.pushState(null, '', '/login' + query)
   vi.stubGlobal('scrollTo', () => {})
   vi.stubGlobal('fetch', async () => Response.json({ token: 'x', user: {} }))
   render(<AuthPage mode="login" onLogIn={() => {}} />)
-  expect(screen.getByRole('link', { name: 'Sign up' }).getAttribute('href')).toBe('/signup?match=sandbox')
+  expect(screen.getByRole('link', { name: 'Sign up' }).getAttribute('href')).toBe('/signup' + query)
   type('Email', 'fan@example.com')
   type('Password', 'some-password')
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
-  await vi.waitFor(() => expect(location.pathname + location.hash).toBe('/matches/sandbox#predict'))
+  await vi.waitFor(() => expect(location.pathname + location.hash).toBe('/matches/sandbox' + hash))
   history.pushState(null, '', '/')
 })
 

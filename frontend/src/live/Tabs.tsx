@@ -2,10 +2,10 @@ import type { KeyboardEvent } from 'react'
 
 export type Tab = 'Feed' | 'Scorecard' | 'Predict' | 'Chat' | 'Ask'
 
-type Props = { tabs: Tab[]; selected: Tab; onSelect: (tab: Tab) => void }
+type Props = { tabs: Tab[]; selected: Tab; unreadChat: number; onSelect: (tab: Tab) => void }
 
 /** The matching panel needs id="panel" and role="tabpanel". */
-export default function Tabs({ tabs, selected, onSelect }: Props) {
+export default function Tabs({ tabs, selected, unreadChat, onSelect }: Props) {
   // Only the selected tab is reached with the Tab key. The arrow keys move between the tabs.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -32,6 +32,12 @@ export default function Tabs({ tabs, selected, onSelect }: Props) {
           }`}
         >
           {tab}
+          {tab === 'Chat' && unreadChat > 0 && (
+            <span className="ml-1 rounded-full bg-ball px-1.5 text-xs font-bold text-ink tabular-nums">
+              {unreadChat > 99 ? '99+' : unreadChat}
+              <span className="sr-only"> unread</span>
+            </span>
+          )}
         </button>
       ))}
     </div>

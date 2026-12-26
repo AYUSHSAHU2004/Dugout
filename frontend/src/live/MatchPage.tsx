@@ -3,6 +3,7 @@ import ErrorBox from '../ErrorBox'
 import { Link } from '../router'
 import type { Session } from '../types'
 import BowlPanel from './BowlPanel'
+import ChatPanel from './ChatPanel'
 import ComingSoon from './ComingSoon'
 import Feed from './Feed'
 import Leaderboard from './Leaderboard'
@@ -12,6 +13,7 @@ import Scorecard from './Scorecard'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
 import { sameOver } from './ballText'
+import { useChat } from './useChat'
 import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
@@ -19,6 +21,8 @@ import { usePredictions } from './usePredictions'
 import { useScorecard } from './useScorecard'
 
 const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask']
+// The login page sends fans back to the tab they came from.
+const TAB_OF_HASH: Record<string, Tab> = { '#predict': 'Predict', '#chat': 'Chat' }
 
 type Props = { matchId: string; session: Session | null; onExpired: () => void }
 
@@ -28,8 +32,10 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const picks = usePredictions(matchId, session?.token, live.connections, live.overResult, onExpired)
   const leaderboard = useLeaderboard(matchId, session?.token, live.connections, live.leaderboard)
   const isDesktop = useIsDesktop()
-  // The login page sends fans back here with #predict.
-  const [chosenTab, setChosenTab] = useState<Tab>(location.hash === '#predict' ? 'Predict' : 'Feed')
+  const [chosenTab, setChosenTab] = useState<Tab>(TAB_OF_HASH[location.hash] ?? 'Feed')
+  const userId = session?.user.id
+  const chatVisible = chosenTab === 'Chat'
+  const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
   const header = useHeaderHeight(live.details !== null)
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
@@ -83,14 +89,14 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           loggedIn={session !== null}
           picks={picks}
         />
-        <Leaderboard board={leaderboard} userId={session?.user.id} mine={picks.mine} />
+        <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} />
       </>
     ),
-    Chat: <ComingSoon tab="Chat" />,
+    Chat: <ChatPanel matchId={matchId} chat={chat} userId={userId} />,
     Ask: <ComingSoon tab="Ask" />,
   }
 
-  const tabBar = <Tabs tabs={tabs} selected={tab} onSelect={selectTab} />
+  const tabBar = <Tabs tabs={tabs} selected={tab} unreadChat={chat.unread} onSelect={selectTab} />
   const panel = (
     <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
       {panels[tab]}
