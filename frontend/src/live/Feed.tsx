@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Ball } from '../types'
+import BallMark from './BallMark'
+import { detailOf, endsOver, kindOf, labelOf, sameOver } from './ballText'
+
+const MAX_ROWS = 300
+const SCROLLED_DOWN_PX = 100
+
+type Row = { type: 'ball'; ball: Ball } | { type: 'over'; last: Ball; runs: number | null }
+
+/** Newest first, with a separator above the last ball of every finished over. */
+export function feedRows(balls: Ball[]): Row[] {
+  const rows: Row[] = []
+  for (let i = balls.length - 1; i >= 0 && rows.length < MAX_ROWS; i--) {
+    const ball = balls[i]
+    const next = balls[i + 1]
+    if (next ? !sameOver(ball, next) : endsOver(ball)) {
+      rows.push({ type: 'over', last: ball, runs: runsInOver(balls, ball) })
+    }
+    rows.push({ type: 'ball', ball })
+  }
+  return rows.slice(0, MAX_ROWS)
+}
+
+/** null if the start of the over is not loaded, because then the sum would be wrong. */
+function runsInOver(balls: Ball[], last: Ball): number | null {
+  const over = balls.filter((ball) => sameOver(ball, last))
+  if (over[0].ballInOver !== 1) return null
+  return over.reduce((sum, ball) => sum + ball.runs, 0)
+}
+
+type Props = { balls: Ball[]; skipped: boolean }
+
+export default function Feed({ balls, skipped }: Props) {
+  // While the fan reads further down, balls after this seq wait behind a button. null = show everything.
+  const [shownUpTo, setShownUpTo] = useState<number | null>(null)
+  const newestSeq = useRef(0)
+
+  useEffect(() => {
+    newestSeq.current = balls.at(-1)?.seq ?? 0
+  }, [balls])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const scrolledDown = window.scrollY > SCROLLED_DOWN_PX
+      setShownUpTo((current) => (scrolledDown ? (current ?? newestSeq.current) : null))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const visible = shownUpTo === null ? balls : balls.filter((ball) => ball.seq <= shownUpTo)
+  const waiting = balls.length - visible.length
+
+  if (balls.length === 0) {
+    return <p className="py-10 text-center text-haze">No ball has been bowled yet. The first one will appear here.</p>
+  }
+
+  return (
+    <>
+      {waiting > 0 && (
+        <div className="pointer-events-none sticky top-(--header-height) z-10 flex h-0 justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              setShownUpTo(null)
+              window.scrollTo(0, 0)
+            }}
+            className="pointer-events-auto mt-2 h-11 rounded-full bg-light px-5 text-sm font-bold text-ink shadow-lg"
+          >
+            {waiting === 1 ? '1 new ball' : `${waiting} new balls`}
+          </button>
+        </div>
+      )}
+      <ol aria-label="Ball by ball, newest first">
+        {feedRows(visible).map((row) =>
+          row.type === 'over' ? (
+            <OverRow key={`over-${row.last.seq}`} last={row.last} runs={row.runs} />
+          ) : (
+            <BallRow key={row.ball.seq} ball={row.ball} />
+          ),
+        )}
+      </ol>
+      {skipped && (
+        <p className="py-4 text-sm text-haze">
+          You were away for a long time, so the feed starts here. Older balls are not shown.
+        </p>
+      )}
+    </>
+  )
+}
+
+function OverRow({ last, runs }: { last: Ball; runs: number | null }) {
+  return (
+    <li className="mt-3 flex items-baseline justify-between gap-3 border-b-2 border-line pt-2 pb-1.5 text-sm">
+      <span className="font-bold">
+        Over {last.over}
+        {runs !== null && <span>: {runs === 1 ? '1 run' : `${runs} runs`}</span>}
+      </span>
+      <span className="text-right text-haze tabular-nums">
+        {last.score.battingTeam} {last.score.runs}/{last.score.wickets}
+      </span>
+    </li>
+  )
+}
+
+function BallRow({ ball }: { ball: Ball }) {
+  const kind = kindOf(ball)
+  const big = kind === 'wicket' || kind === 'six' || kind === 'four'
+  return (
+    <li
+      data-seq={ball.seq}
+      className={`animate-arrive flex gap-3 border-b border-line/60 py-3 ${
+        kind === 'wicket' ? '-mx-4 border-l-4 border-l-ball bg-ball/10 pr-4 pl-3' : ''
+      }`}
+    >
+      <BallMark ball={ball} />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-baseline justify-between gap-2">
+          <span className={big ? 'text-lg leading-tight font-extrabold' : 'font-semibold'}>{labelOf(ball)}</span>
+          <span className="shrink-0 text-sm text-haze tabular-nums">
+            {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
+          </span>
+        </p>
+        <p className="text-sm text-haze">
+          {ball.bowler} to {ball.batter}
+        </p>
+        <p className="mt-0.5 text-sm">{ball.commentary ?? detailOf(ball)}</p>
+      </div>
+    </li>
+  )
+}

@@ -1,0 +1,66 @@
+import type { Ball, BallsResponse, MatchDetails, Session } from './types'
+
+const TIMEOUT_MS = 10_000
+
+/** Every failed request ends up as one of these. status is 0 if the server could not be reached. */
+export class ApiError extends Error {
+  status: number
+  code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  let response: Response
+  let body
+  try {
+    response = await fetch(path, { ...options, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    // A proxy may answer with HTML while the server restarts. Then there is no JSON to read.
+    body = await response.json().catch(() => null)
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Could not reach the server. Check your connection and try again.')
+  }
+  if (!response.ok || body === null) {
+    throw new ApiError(
+      response.status,
+      body?.error ?? 'UNAVAILABLE',
+      body?.message ?? 'The server is not available right now. Please try again.',
+    )
+  }
+  return body
+}
+
+function post<T>(path: string, body: object, token?: string): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return request(path, { method: 'POST', headers, body: JSON.stringify(body) })
+}
+
+function matchPath(matchId: string) {
+  return `/api/matches/${encodeURIComponent(matchId)}`
+}
+
+export function getMatch(matchId: string) {
+  return request<MatchDetails>(matchPath(matchId))
+}
+
+/** The balls after since, oldest first. */
+export function getBalls(matchId: string, since: number) {
+  return request<BallsResponse>(`${matchPath(matchId)}/balls?since=${since}`)
+}
+
+export function signup(email: string, password: string, name: string) {
+  return post<Session>('/api/auth/signup', { email, password, name })
+}
+
+export function login(email: string, password: string) {
+  return post<Session>('/api/auth/login', { email, password })
+}
+
+export function simulate(matchId: string, count: number, token: string) {
+  return post<{ balls: Ball[] }>(`${matchPath(matchId)}/simulate`, { count }, token)
+}

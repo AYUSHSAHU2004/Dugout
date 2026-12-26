@@ -1,1 +1,77 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* An evening match: dusk sky, floodlight white, and the pink ball as the only accent colour. */
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-night: #0e1729;
+  --color-dusk: #1a2947;
+  --color-panel: #15213a;
+  --color-line: #2f4166;
+  --color-light: #f5f2e9;
+  --color-haze: #a9b8d3;
+  --color-ball: #ff5c8a;
+  --color-ink: #1c0a14;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-night);
+  }
+
+  body {
+    min-height: 100vh;
+    color: var(--color-light);
+    font-family: var(--font-sans);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-light);
+    outline-offset: 2px;
+  }
+}
+
+/* Narrow, heavy digits that all have the same width, so the score does not wobble when it changes. */
+@utility score-type {
+  font-stretch: 75%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+}
+
+/* Two floodlights shining in from the top corners. */
+@utility floodlit {
+  background:
+    radial-gradient(ellipse 60% 120% at 0% 0%, rgb(245 242 233 / 0.13), transparent 70%),
+    radial-gradient(ellipse 60% 120% at 100% 0%, rgb(245 242 233 / 0.13), transparent 70%),
+    var(--color-dusk);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@utility animate-arrive {
+  animation: arrive 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

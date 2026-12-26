@@ -1,0 +1,301 @@
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, getBalls, getMatch } from '../api'
+import type { Ball, MatchDetails } from '../types'
+
+export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
+
+const FIRST_BALLS = 60 // Loaded over REST when the page opens.
+const MAX_BALLS = 600 // Kept in memory. The feed shows fewer.
+const FIRST_RETRY_MS = 500
+const MAX_RETRY_MS = 8000
+// The server sends presence every 5 seconds, so a longer silence means the connection is dead.
+const MAX_SILENCE_MS = 12_000
+const CHECK_SILENCE_EVERY_MS = 2000
+const CAUGHT_UP_NOTICE_MS = 4000
+
+/** Loads the recent balls of a match and keeps them up to date over the WebSocket. */
+export function useMatchSocket(matchId: string) {
+  const [balls, setBalls] = useState<Ball[]>([]) // Oldest first.
+  const [details, setDetails] = useState<MatchDetails | null>(null)
+  const [status, setStatus] = useState<Status>('connecting')
+  const [hasConnected, setHasConnected] = useState(false)
+  const [caughtUp, setCaughtUp] = useState(0) // How many missed balls just arrived. 0 hides the notice.
+  const [skipped, setSkipped] = useState(false) // The missed balls are no longer on the server.
+  const [fans, setFans] = useState<number | null>(null)
+  const [error, setError] = useState<ApiError | null>(null) // Why the first load failed.
+  const lastSeq = useRef(0)
+  const retryNow = useRef(() => {})
+
+  useEffect(() => {
+    let socket: WebSocket | null = null
+    let connection = 0 // Goes up with every connection, so that answers for an old one can be ignored.
+    let waiting = false // The connection is lost and the next try has not started.
+    let retryTimer: number | undefined
+    let noticeTimer: number | undefined
+    let failedAttempts = 0
+    let lastHeard = 0
+
+    let list: Ball[] = [] // The same as the state "balls", but always current.
+    let loaded = false
+    let wasConnected = false
+    let catchUpTo = 0 // The newest ball at the moment we connected.
+    let catchingUp = false
+    let missed = 0
+    let highestSeen = 0
+    let fillingGap = false
+
+    // ---- Connecting ----
+
+    function connect() {
+      dropSocket()
+      clearTimeout(retryTimer)
+      waiting = false
+      setStatus(navigator.onLine ? 'connecting' : 'offline')
+      if (loaded) {
+        openSocket()
+      } else {
+        loadRecentBalls()
+      }
+    }
+
+    async function loadRecentBalls() {
+      const mine = connection
+      try {
+        const match = await getMatch(matchId)
+        const recent = await getBalls(matchId, Math.max(0, match.match.lastSeq - FIRST_BALLS))
+        if (mine !== connection) return
+        list = recent.balls
+        lastSeq.current = recent.latestSeq
+        highestSeen = recent.latestSeq
+        loaded = true
+        catchingUp = false
+        setDetails(match)
+        setBalls(list)
+        setError(null)
+        openSocket()
+      } catch (e) {
+        if (mine !== connection) return
+        setError(e as ApiError)
+        // Trying again does not help if there is no such match.
+        if ((e as ApiError).status !== 404) connectionLost()
+      }
+    }
+
+    function openSocket() {
+      const origin = location.origin.replace(/^http/, 'ws')
+      socket = new WebSocket(`${origin}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeq.current}`)
+      lastHeard = Date.now()
+      socket.onmessage = (event) => {
+        lastHeard = Date.now()
+        onMessage(event.data)
+      }
+      socket.onclose = connectionLost
+    }
+
+    function dropSocket() {
+      connection++
+      fillingGap = false
+      if (socket === null) return
+      // A dead connection can take minutes to report "close", so stop listening and move on.
+      socket.onmessage = null
+      socket.onclose = null
+      socket.close()
+      socket = null
+    }
+
+    function connectionLost() {
+      dropSocket()
+      setBalls(list) // Shows what arrived if we were still catching up.
+      setFans(null)
+      clearTimeout(retryTimer)
+      waiting = true
+      if (!navigator.onLine) {
+        // Trying is pointless now. The "online" event calls reconnectNow.
+        setStatus('offline')
+        return
+      }
+      setStatus('connecting')
+      const wait = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** failedAttempts)
+      failedAttempts++
+      // The random part keeps all fans from coming back in the same moment after a server restart.
+      retryTimer = window.setTimeout(connect, wait + Math.random() * wait * 0.5)
+    }
+
+    function isSilent() {
+      return socket !== null && Date.now() - lastHeard > MAX_SILENCE_MS
+    }
+
+    /** Skips the waiting time. Does nothing if the connection is fine or is being made right now. */
+    function reconnectNow() {
+      if (waiting || isSilent()) {
+        failedAttempts = 0
+        connect()
+      }
+    }
+
+    /** Throws the feed away and loads the newest balls, like opening the page again. */
+    function startOver() {
+      loaded = false
+      setSkipped(true)
+      connect()
+    }
+
+    // ---- Messages ----
+
+    function onMessage(text: string) {
+      let message
+      try {
+        message = JSON.parse(text)
+      } catch {
+        return
+      }
+      switch (message?.type) {
+        case 'hello':
+          onHello(message.latestSeq, message.match)
+          break
+        case 'ball':
+          onBall(message)
+          break
+        case 'commentary':
+          fillCommentary(new Map([[message.seq, message.text]]))
+          break
+        case 'presence':
+          setFans(message.count)
+          break
+        case 'reset':
+          // The balls after lastSeq are deleted on the server.
+          startOver()
+          break
+        // Any other type is for a later version of the app.
+      }
+    }
+
+    function onHello(latestSeq: number, match: MatchDetails) {
+      failedAttempts = 0
+      if (latestSeq < lastSeq.current) {
+        // The server has a new database. Its balls would all look old to us.
+        startOver()
+        return
+      }
+      setDetails(match)
+      catchUpTo = latestSeq
+      // If the last connection broke while catching up, keep counting.
+      if (!catchingUp) missed = 0
+      if (lastSeq.current < catchUpTo) {
+        catchingUp = true
+        setStatus('catching up')
+      } else {
+        isCaughtUp()
+      }
+    }
+
+    function onBall(ball: Ball) {
+      if (ball.seq <= lastSeq.current) return
+      highestSeen = Math.max(highestSeen, ball.seq)
+      if (ball.seq === lastSeq.current + 1) {
+        addBall(ball)
+      } else {
+        fillGap()
+      }
+    }
+
+    function addBall(ball: Ball) {
+      list = [...list, ball].slice(-MAX_BALLS)
+      lastSeq.current = ball.seq
+      if (!catchingUp) {
+        setBalls(list)
+        return
+      }
+      // While catching up there can be hundreds of balls, so draw them all at once at the end.
+      missed++
+      if (ball.seq >= catchUpTo) isCaughtUp()
+    }
+
+    /** Some balls are missing. Asks for everything after lastSeq until there is no hole left. */
+    async function fillGap() {
+      if (fillingGap) return
+      fillingGap = true
+      const mine = connection
+      try {
+        while (lastSeq.current < highestSeen) {
+          const before = lastSeq.current
+          const answer = await getBalls(matchId, before)
+          if (mine !== connection) return
+          for (const ball of answer.balls) {
+            if (ball.seq > lastSeq.current) addBall(ball)
+          }
+          if (lastSeq.current === before) throw new Error('The missing balls are not on the server')
+        }
+        fillingGap = false
+      } catch {
+        // A new connection sends everything after lastSeq again.
+        if (mine === connection) connectionLost()
+      }
+    }
+
+    function isCaughtUp() {
+      catchingUp = false
+      setBalls(list)
+      setStatus('live')
+      if (wasConnected) {
+        clearTimeout(noticeTimer)
+        setCaughtUp(missed)
+        noticeTimer = window.setTimeout(() => setCaughtUp(0), CAUGHT_UP_NOTICE_MS)
+        refillCommentary()
+      }
+      wasConnected = true
+      setHasConnected(true)
+    }
+
+    // ---- Commentary ----
+
+    /** Lines that were sent while we were away are saved with their balls, so ask for the last few again. */
+    async function refillCommentary() {
+      try {
+        const answer = await getBalls(matchId, Math.max(0, lastSeq.current - 10))
+        const lines = new Map<number, string>()
+        for (const ball of answer.balls) {
+          if (ball.commentary !== null) lines.set(ball.seq, ball.commentary)
+        }
+        fillCommentary(lines)
+      } catch {
+        // The feed is complete without these lines. The next reconnect asks again.
+      }
+    }
+
+    /** Only changes balls that we already have. It never adds one. */
+    function fillCommentary(lines: Map<number, string>) {
+      list = list.map((ball) =>
+        ball.commentary === null && lines.has(ball.seq) ? { ...ball, commentary: lines.get(ball.seq)! } : ball,
+      )
+      if (!catchingUp) setBalls(list)
+    }
+
+    // ---- Start and stop ----
+
+    function onVisible() {
+      if (document.visibilityState === 'visible') reconnectNow()
+    }
+
+    retryNow.current = reconnectNow
+    window.addEventListener('online', reconnectNow)
+    window.addEventListener('offline', connectionLost)
+    document.addEventListener('visibilitychange', onVisible)
+    const silenceTimer = window.setInterval(() => {
+      if (isSilent()) connectionLost()
+    }, CHECK_SILENCE_EVERY_MS)
+    connect()
+
+    return () => {
+      dropSocket()
+      clearTimeout(retryTimer)
+      clearTimeout(noticeTimer)
+      clearInterval(silenceTimer)
+      window.removeEventListener('online', reconnectNow)
+      window.removeEventListener('offline', connectionLost)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [matchId])
+
+  return { balls, details, status, hasConnected, caughtUp, skipped, fans, error, retry: () => retryNow.current() }
+}

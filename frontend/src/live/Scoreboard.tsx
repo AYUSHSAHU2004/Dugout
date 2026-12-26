@@ -1,0 +1,92 @@
+import type { ReactNode } from 'react'
+import type { Ball, MatchDetails } from '../types'
+import BallMark from './BallMark'
+import { requiredRate, sameOver } from './ballText'
+
+type Props = { balls: Ball[]; details: MatchDetails; pill: ReactNode }
+
+export default function Scoreboard({ balls, details, pill }: Props) {
+  const latest = balls.at(-1)
+  // The score is always the server's own, taken from the latest ball.
+  const score = latest?.score ?? details.match.score
+  const otherTeam = details.match.teams.find((team) => team !== score.battingTeam)
+
+  // Right after an over or a wicket the scorecard already knows who is in for the next ball.
+  const detailsAreNewest = !latest || details.match.lastSeq >= latest.seq
+  const striker = detailsAreNewest ? details.striker : latest.batter
+  const nonStriker = detailsAreNewest ? details.nonStriker : latest.nonStriker
+  const result = detailsAreNewest ? details.result : null
+
+  // Always the one who bowled the balls shown next to the name.
+  const bowler = latest?.bowler ?? details.bowler
+  const thisOver = latest ? balls.filter((ball) => sameOver(ball, latest)) : []
+  const rate = requiredRate(score)
+
+  return (
+    <section aria-label="Scoreboard" className="mx-auto max-w-6xl px-4 pt-3 pb-2 lg:pt-5 lg:pb-4">
+      <div className="flex items-start justify-between gap-2">
+        <h1 className="min-w-0 text-sm leading-tight lg:text-lg">
+          <span className="font-bold">{score.battingTeam}</span>{' '}
+          <span className="text-haze">v {otherTeam}</span>
+        </h1>
+        {pill}
+      </div>
+
+      <div className="lg:flex lg:items-end lg:justify-between lg:gap-8">
+        <div className="mt-1.5 flex items-end justify-between gap-3 lg:justify-start lg:gap-8">
+          <p className="score-type text-6xl lg:text-8xl">
+            {score.runs}
+            <span className="text-ball">/</span>
+            {score.wickets}
+            <span className="sr-only"> runs for wickets</span>
+          </p>
+          <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-2 text-right text-sm leading-tight tabular-nums lg:text-base">
+            <Fact name="Overs" value={score.overs} />
+            <Fact name="Run rate" value={score.runRate.toFixed(2)} />
+            {score.target !== null && <Fact name="Target" value={score.target} />}
+            {rate !== null && <Fact name="Required" value={rate} />}
+          </dl>
+        </div>
+
+        <div className="mt-2 lg:mt-0 lg:w-[26rem]">
+          {result ? (
+            <p className="font-bold">{result}</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3">
+              <Player role="Striker" name={striker} strong />
+              <Player role="Non-striker" name={nonStriker} />
+            </div>
+          )}
+          <div className="mt-1 flex min-h-9 items-center justify-between gap-3">
+            {!result && <Player role="Bowler" name={bowler} strong />}
+            <ol aria-label="Balls in this over" className="flex flex-wrap gap-1">
+              {thisOver.map((ball) => (
+                <li key={ball.seq} className="flex">
+                  <BallMark ball={ball} small />
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Fact({ name, value }: { name: string; value: string | number }) {
+  return (
+    <>
+      <dt className="text-haze">{name}</dt>
+      <dd className="font-bold">{value}</dd>
+    </>
+  )
+}
+
+function Player({ role, name, strong = false }: { role: string; name: string; strong?: boolean }) {
+  return (
+    <p className={`min-w-0 truncate text-sm leading-tight ${strong ? 'font-bold' : ''}`}>
+      <span className="block text-xs font-normal text-haze">{role} </span>
+      {name}
+    </p>
+  )
+}

@@ -1,7 +1,37 @@
 # PROGRESS
 
-Status: Phase 6 in progress. Steps 1 (local limit test) and 2 (render.yaml and DEPLOY.md) are done. Step 3 (deploy) waits for a commit, a push and a yes.
+Status: Phase 7 (Live UI) is done. Phase 6 is paused before the deploy (see below).
 Deadline: 27 Dec, 11:59 PM IST.
+
+## OPEN: the deploy is still pending
+
+Phase 6 is paused since 26 Dec, because no payment card is at hand. Steps 1 (local limit test) and 2 (render.yaml and DEPLOY.md) are done and pushed. Nothing was created on Render.
+
+**Still to do in Phase 6**
+
+- Step 3: create the Blueprint in the dashboard, as described in DEPLOY.md under "First deploy".
+- Step 4: the checks on the live link, listed below.
+- Then write the EXPLAIN section for Phase 6.
+
+**Rules until the deploy**
+
+- Work goes on against the local docker compose stack.
+- At the end of every phase, also run the app with `--memory=512m --cpus=0.5` and the 50-client load test. Targets: under 420 MB, no ball slower than 500 ms, no gap over 3 seconds.
+- At the end of every phase, remind me that the deploy is still pending.
+- Skip every check on the live link, and add it to this list.
+
+**To check on the live link after the deploy**
+
+- [ ] /api/health is exactly {"status":"ok"}
+- [ ] Signup and login work. Simulate gives a fan 403, and 401 without a token.
+- [ ] The login limit cannot be avoided with made-up IP headers
+- [ ] 5 minutes of demo with no gap over 3 seconds
+- [ ] 50-client load test for 60 seconds, with the reconnect replay
+- [ ] After a restart, seq continues with no repeat
+- [ ] How long a deploy pauses demo (write it in DEPLOY.md)
+- [ ] Memory use from Render's metrics
+- [ ] Live URL and expiry date of the database are in DEPLOY.md
+- [ ] The UI on a real phone: feed, login, and 20 seconds in flight mode
 
 ## Phases
 
@@ -12,8 +42,8 @@ Each phase starts only when its prompt is pasted.
 - [x] 3. Score engine
 - [x] 4. Simulator + storage + REST
 - [x] 5. WebSocket hub
-- [ ] 6. Deploy (Render)
-- [ ] 7. Live UI
+- [ ] 6. Deploy (Render): paused, steps 3 and 4 pending
+- [x] 7. Live UI
 - [ ] 8. Predictions
 - [ ] 9. LLM client + chat
 - [ ] 10. AI commentary
@@ -33,6 +63,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 3: scoring engine in plain Java; 25 tests, including a hand-scored 2-over fixture and 500 random matches; 74 backend tests in total
 - Phase 4: ball generator, advanceBall, always-live demo match with a lease, hourly cleanup, matches, scorecard, balls and simulate endpoints; 102 backend tests in total
 - Phase 5: WebSocket hub at /ws with one loop for replay and live, Redis fan-out, 500 ms database safety net, presence, and tools/loadtest; 122 backend tests in total
+- Phase 7: the UI "Dugout" with live scoreboard, feed, scorecard, signup, login and an admin panel for sandbox; the useMatchSocket hook; 28 frontend tests, which also run in CI. The backend was not changed (125 tests).
 
 ## Decisions
 
@@ -146,7 +177,44 @@ Step 2: render.yaml, DEPLOY.md and the settings for Render.
 - Admin email and password are typed into the dashboard while the Blueprint is created, so the first deploy is done there by hand.
 - render.yaml was checked against Render's official schema. The backup and restore commands in DEPLOY.md were run locally, and the match continued after the restored ball.
 
+## Phase 7 decisions
+
+- The app is called "Dugout" in the UI, with the tagline "Never miss a ball". The repository, the jar and the brief still say Krikbuzz Live.
+- The score, wickets, overs, run rate and target are always the server's own, from the latest ball. The server sends no required rate, and the ball JSON is frozen, so requiredRate() in ballText.ts works it out from the server's target, runs and overs.
+- The over total in the feed is the sum of "runs" of that over's balls. If the start of the over is not loaded, no total is shown.
+- Opening the page loads the newest 60 balls. The hook keeps up to 600, and the feed draws at most 300 rows, separators included.
+- While the fan has scrolled down, new balls are not drawn at all but wait behind the button. So nothing can move on the screen, in any browser.
+- While catching up, the balls are drawn all at once at the end, because there can be hundreds.
+- The server sends presence every 5 seconds, so 12 seconds of silence mean that the connection is dead. Browsers often do not notice this by themselves.
+- While the browser says it is offline, the hook does not try to connect. It waits for the "online" event.
+- After a reset (balls deleted on the server), or if the server's latest seq is lower than ours (a new database), the hook starts over with the newest balls. Without the second rule the feed would stay frozen after the free database is replaced.
+- The scorecard comes with every hello, and is loaded again after an over, a wicket or a winning run.
+- No router or state library. router.tsx is about 35 lines. Pages: /, /matches/{id}, /login and /signup.
+- The login is kept in localStorage, so it survives a reload. The UI reads the expiry time from the token and logs out at that moment. A 401 from the server does the same.
+- The admin panel is on /matches/sandbox and is only drawn for the admin. The server checks the role anyway: a fan who calls simulate directly gets 403.
+- The font Archivo is part of the build (93 KB), so no other website is contacted.
+
+Checked in Chrome, with the app at 512 MB and 0.5 CPU:
+
+| Check | Result |
+|---|---|
+| Offline for 20 seconds, at 360 px and 1280 px | 8 balls missed, all shown once, equal to GET /balls |
+| Network dead for 20 seconds without the browser noticing | noticed after about 12 seconds, then the same result |
+| App container restarted while the page is open | recovered by itself, no ball missing or repeated |
+| Scorecard compared with GET /api/matches/demo | equal, after two overs and at both widths |
+| Horizontal scroll at 320, 360 and 1280 px | none, on every page and tab |
+| Tap targets | all at least 44 px, except the link inside the "login has expired" sentence |
+| Load test, 50 clients | p50 10 ms, p95 16 ms, max 21 ms, longest wait between balls 2.5 s, peak memory 273 MB |
+
 ## Known issues
+
+- Phase 7: after a single, the scoreboard still names the batter who faced the last ball as striker, until the next ball. The ball JSON does not say who faces next, and the client does not work it out. After an over or a wicket it is right at once, because the scorecard is loaded again.
+- Phase 7: after a restart the page can take up to 12 seconds longer than the server to come back, because of the waiting time between two tries (8 seconds plus the random part).
+- Phase 7: Chrome itself writes a line to the console for a failed connection during a server restart, and for a 401 after a wrong password. A page cannot prevent that. In normal use the console is empty.
+- Phase 7: only Chrome was checked. Safari, Firefox and a real phone were not.
+- Phase 7: commentary messages are tested only with a fake socket, because the server sends none before Phase 10.
+- Phase 7: a script injected into the page could read the token from localStorage. React escapes all text, and there is no code that inserts HTML.
+- Phase 7: every open page loads the scorecard at the same moment after each over. With very many fans this is a burst of requests. Sending it over the WebSocket, or a short cache, would solve it.
 
 - When 50 people sign up in the same second, the last one waits about 24 seconds. The match is not affected. Spread over a minute, each signup or login takes about 0.4 seconds.
 - Anyone who sends very many logins with different emails makes all other logins wait, because the limit counts per IP and email pair.
@@ -175,7 +243,8 @@ Step 2: render.yaml, DEPLOY.md and the settings for Render.
 
 ## Next
 
-- Phase 6, step 3: deploy, after render.yaml is pushed and a yes.
+- Phase 8 (Predictions), when its prompt is pasted.
+- Phase 6, steps 3 and 4, as soon as a payment card is at hand.
 
 ## EXPLAIN: Phase 1
 
@@ -295,3 +364,32 @@ Step 2: render.yaml, DEPLOY.md and the settings for Render.
 1. *How does a reconnecting fan get missed balls?* The browser remembers the last seq and connects with since=seq. The server sets that fan's lastSentSeq to it, and the normal sending loop does the rest. If the balls are older than the ring, the fan first gets a reset message, so the UI knows that there is a hole.
 2. *What happens if Redis goes down?* Balls are still committed to PostgreSQL. Every instance asks the database for newer balls every 500 ms, so fans get them up to about half a second later. When Redis is back, old messages are ignored because their seq is not new.
 3. *What if one fan has a very slow phone?* Only that fan's thread waits. Other threads never write to that socket, and the queue for other messages drops its oldest when it is full. If one send takes more than 5 seconds, that fan is disconnected and can come back with since. Balls need no queue per fan, because all fans read the same ring.
+
+## EXPLAIN: Phase 7
+
+**What was built.** The page a fan sees: a scoreboard that stays on top, a live feed, the full scorecard, and signup and login. It works on a 320 px phone and on a desktop. Predict, Chat and Ask only say that they are coming.
+
+**The files.**
+
+- live/useMatchSocket.ts: the connection. It returns the balls and the status, and draws nothing.
+- live/useScorecard.ts: decides when the scorecard must be loaded again.
+- live/ballText.ts: turns a ball into words and marks, for example "Wide, 2 runs" and "2wd".
+- live/MatchPage.tsx puts Scoreboard, Feed, Scorecard and Tabs together.
+- api.ts makes all REST calls and turns every failure into an ApiError with the server's code and message.
+- session.ts knows who is logged in and ends the login when the token expires.
+
+**How the data flows.**
+
+1. The page opens. The hook asks GET /api/matches/demo for the latest seq, then GET /balls for the 60 balls before it. lastSeq is now the last ball it has.
+2. It opens /ws with since=lastSeq. A ball that was bowled between the two steps has a higher seq, so the server sends it first.
+3. For each ball: seq <= lastSeq is ignored. seq = lastSeq + 1 is added. Anything higher means a gap, so the hook asks GET /balls?since=lastSeq until the gap is closed.
+4. The connection breaks. The hook waits 0.5, 1, 2, 4 and then 8 seconds between tries, plus a random part. "online" and a visible tab skip the wait.
+5. It connects with since=lastSeq again. hello says what the latest ball is. Until the hook has that ball, the status is "catching up". Then it shows "Caught up 7 balls".
+6. It then asks for the last 10 balls once more and copies only missing commentary into balls it already has.
+7. React draws the new list. The scoreboard shows the score object of the last ball.
+
+**Questions an interviewer may ask.**
+
+1. *How do you make sure that no ball is missing or shown twice?* One number decides everything: lastSeq. A ball is only added if it is exactly the next one. A lower one is a repeat, and a higher one means a gap, which is filled before anything else is added.
+2. *Why is lastSeq in a ref and not in state?* The socket's functions are created once and would keep seeing the old state value. A ref always gives the current value, and changing it does not draw the page again.
+3. *Why a random part in the waiting time?* When the server restarts, all fans lose the connection in the same moment. Without it they would all come back in the same moment too, again and again.
