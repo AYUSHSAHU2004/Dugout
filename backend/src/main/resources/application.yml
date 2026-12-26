@@ -12,7 +12,8 @@ spring:
       pool:
         size: 4
   datasource:
-    url: ${DB_URL}
+    # Render gives the parts of the address, so without DB_URL it is put together from them.
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
   jpa:
@@ -36,3 +37,11 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # On Render every request comes through its proxies, which run on Cloudflare. CF-Connecting-IP holds the
+  # fan's real IP. Cloudflare sets it and refuses requests that bring their own. X-Forwarded-For is not
+  # safe here, because it keeps whatever the caller wrote. Tomcat only reads the header if the request
+  # comes from a private address, such as a proxy.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: CF-Connecting-IP

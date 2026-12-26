@@ -1,0 +1,62 @@
+# Everything that runs on Render. See DEPLOY.md.
+# All three are in one region, so they reach each other over Render's private network.
+
+databases:
+  - name: krikbuzz-db
+    plan: free # Expires 30 days after creation.
+    region: singapore
+    postgresMajorVersion: "17"
+    databaseName: krikbuzz
+    user: krikbuzz
+    ipAllowList: [] # Nobody can connect from the internet.
+
+services:
+  - type: keyvalue
+    name: krikbuzz-redis
+    plan: free # Loses its data when it restarts.
+    region: singapore
+    maxmemoryPolicy: allkeys-lru # When it is full, drop the oldest keys instead of failing.
+    ipAllowList: [] # Nobody can connect from the internet.
+
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: starter
+    region: singapore
+    numInstances: 1
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off" # A push never deploys by itself.
+    envVars:
+      # The app builds the JDBC address from these. Render's own URL has another format.
+      - key: DB_HOST
+        fromDatabase:
+          name: krikbuzz-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: krikbuzz-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: krikbuzz-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: krikbuzz-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: krikbuzz-db
+          property: password
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: krikbuzz-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true # Render makes a random one once and keeps it.
+      # Typed into the dashboard when the Blueprint is created.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

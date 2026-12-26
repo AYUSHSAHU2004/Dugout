@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 6 in progress. Step 1 (local limit test) is done. Step 2 (render.yaml and DEPLOY.md) waits for a yes.
+Status: Phase 6 in progress. Steps 1 (local limit test) and 2 (render.yaml and DEPLOY.md) are done. Step 3 (deploy) waits for a commit, a push and a yes.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -137,6 +137,15 @@ Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 C
 - The database pool stays at 10 connections. The database was not the limit: with an unlimited database the gap was the same.
 - tools/loadtest has a new script, logins.js. loadtest.js now also fails if a client waits more than 3 seconds between two live balls.
 
+Step 2: render.yaml, DEPLOY.md and the settings for Render.
+
+- The database address: Render gives the host, port and name separately too, so application.yml puts the JDBC address together from them. No code has to take a URL apart. DB_URL still works and wins if it is set.
+- The fan's real IP comes from the header CF-Connecting-IP. Render's docs do not say how the IP arrives, so this was checked: all sites on onrender.com are behind Cloudflare, and a request that brings its own CF-Connecting-IP is refused with 403 before it reaches any app. X-Forwarded-For is not used, because it keeps what the caller wrote. Step 4 checks this again on the live site.
+- onrender.com has no IPv6 addresses. With IPv6, one person could use a new IP for every login.
+- The database and Redis accept no connections from the internet. For a backup, the own IP is added in the dashboard for a few minutes.
+- Admin email and password are typed into the dashboard while the Blueprint is created, so the first deploy is done there by hand.
+- render.yaml was checked against Render's official schema. The backup and restore commands in DEPLOY.md were run locally, and the match continued after the restored ball.
+
 ## Known issues
 
 - When 50 people sign up in the same second, the last one waits about 24 seconds. The match is not affected. Spread over a minute, each signup or login takes about 0.4 seconds.
@@ -157,8 +166,6 @@ Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 C
 - On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Phase 6, Render: a free database expires 30 days after it is created.
-- Phase 6, Render: the database address comes as postgresql://user:password@host/db, but DB_URL must be jdbc:postgresql://host:port/db with the user and password separate.
-- Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
 - Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
 - If ADMIN_EMAIL is changed, the old admin account stays an admin.
@@ -168,7 +175,7 @@ Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 C
 
 ## Next
 
-- Phase 6, step 2: render.yaml and DEPLOY.md, after a yes.
+- Phase 6, step 3: deploy, after render.yaml is pushed and a yes.
 
 ## EXPLAIN: Phase 1
 

@@ -1,6 +1,7 @@
 .git
 .env
 .env.*
+backups
 **/node_modules
 **/dist
 **/target

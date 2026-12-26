@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Database backups (they hold password hashes)
+backups/
+
 # Backend
 target/
 *.class

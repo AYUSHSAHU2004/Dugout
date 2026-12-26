@@ -8,6 +8,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 class LoginTest extends IntegrationTest {
 
@@ -71,12 +73,35 @@ class LoginTest extends IntegrationTest {
     }
 
     @Test
+    void limitCountsTheIpFromTheProxyAndIgnoresXForwardedFor() {
+        signup("proxied@example.com");
+        for (int i = 0; i < 10; i++) {
+            // A new made-up X-Forwarded-For each time must not start a new count.
+            loginThroughProxy("203.0.113.7", "198.51.100." + i, "wrong-password").expectStatus().isUnauthorized();
+        }
+
+        loginThroughProxy("203.0.113.7", "198.51.100.99", "password123").expectStatus().isEqualTo(429);
+        // The real owner of the account, at another IP, can still log in.
+        loginThroughProxy("203.0.113.8", "203.0.113.7", "password123").expectStatus().isOk();
+    }
+
+    @Test
     void successfulLoginsAreNotCounted() {
         signup("regular@example.com");
         for (int i = 0; i < 12; i++) {
             post("/api/auth/login", Map.of("email", "regular@example.com", "password", "password123"))
                     .expectStatus().isOk();
         }
+    }
+
+    /** The test runs on this computer, which counts as a proxy, so Tomcat reads CF-Connecting-IP. */
+    private RestTestClient.ResponseSpec loginThroughProxy(String realIp, String forwardedFor, String password) {
+        return http.post().uri("/api/auth/login")
+                .header("CF-Connecting-IP", realIp)
+                .header("X-Forwarded-For", forwardedFor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", "proxied@example.com", "password", password))
+                .exchange();
     }
 
     private String failedLogin(String email, String password) {
