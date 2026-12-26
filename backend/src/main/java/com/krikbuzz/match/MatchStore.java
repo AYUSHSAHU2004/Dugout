@@ -67,13 +67,22 @@ public class MatchStore {
     public Ball insertBall(Ball ball) {
         // clock_timestamp() is the time right now. now() would be when the transaction began, before the lock.
         OffsetDateTime createdAt = jdbc.queryForObject("""
-                INSERT INTO balls (match_id, seq, run, innings, over_no, ball_in_over, legal, payload, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, clock_timestamp())
+                INSERT INTO balls (match_id, seq, run, innings, over_no, ball_in_over, legal, payload,
+                                   commentary, commentary_source, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, clock_timestamp())
                 RETURNING created_at
                 """, OffsetDateTime.class,
                 ball.matchId(), ball.seq(), ball.run(), ball.innings(), ball.over(), ball.ballInOver(),
-                ball.legal(), json.writeValueAsString(ball));
-        return ball.withCommentaryAndTime(null, createdAt.toInstant());
+                // The line is only in its own column, because a live line may replace it later.
+                ball.legal(), json.writeValueAsString(ball.withCommentary(null)),
+                ball.commentary(), ball.commentary() == null ? null : "bank");
+        return ball.withCommentaryAndTime(ball.commentary(), createdAt.toInstant());
+    }
+
+    /** Puts a live line in the place of the bank line. */
+    public void saveLiveCommentary(String matchId, long seq, String line) {
+        jdbc.update("UPDATE balls SET commentary = ?, commentary_source = 'live' WHERE match_id = ? AND seq = ?",
+                line, matchId, seq);
     }
 
     /** Balls with since < seq <= latest, oldest first. */

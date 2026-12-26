@@ -67,6 +67,16 @@
   animation: arrive 200ms ease-out;
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility animate-fade {
+  animation: fade 500ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

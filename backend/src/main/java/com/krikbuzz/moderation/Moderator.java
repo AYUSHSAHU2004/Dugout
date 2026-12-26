@@ -79,7 +79,7 @@ public class Moderator {
     private Optional<Boolean> askLlm(String text) {
         // As a JSON value, the text cannot end early and continue as if it were our instructions.
         String data = json.writeValueAsString(Map.of("message", text));
-        return llm.ask(LlmUse.MODERATION, new LlmRequest(INSTRUCTIONS, data, MAX_TOKENS, true), LLM_TIMEOUT)
+        return llm.ask(LlmUse.MODERATION, new LlmRequest(INSTRUCTIONS, data, MAX_TOKENS, 0, true), LLM_TIMEOUT)
                 .flatMap(this::readAnswer);
     }
 

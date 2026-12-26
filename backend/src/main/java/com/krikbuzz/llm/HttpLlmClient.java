@@ -73,7 +73,7 @@ public class HttpLlmClient implements LlmClient {
                 Map.of("role", "system", "content", request.system()),
                 Map.of("role", "user", "content", request.user())));
         body.put("max_completion_tokens", request.maxTokens());
-        body.put("temperature", 0);
+        body.put("temperature", request.temperature());
         if (request.json()) {
             body.put("response_format", Map.of("type", "json_object"));
         }

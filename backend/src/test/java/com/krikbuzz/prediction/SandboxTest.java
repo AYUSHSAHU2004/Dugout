@@ -1,6 +1,7 @@
 package com.krikbuzz.prediction;
 
 import com.krikbuzz.IntegrationTest;
+import com.krikbuzz.commentary.CommentaryBank;
 import com.krikbuzz.match.Ball;
 import com.krikbuzz.match.DeliveryGenerator;
 import com.krikbuzz.match.GeneratedBall;
@@ -39,6 +40,9 @@ abstract class SandboxTest extends IntegrationTest {
 
     @Autowired
     OverScorer overScorer;
+
+    @Autowired
+    CommentaryBank commentary;
 
     @Autowired
     TransactionTemplate transaction;
@@ -97,7 +101,7 @@ abstract class SandboxTest extends IntegrationTest {
                 return new GeneratedBall(next.apply(state), "test", "test");
             }
         };
-        return new MatchService(matches, scripted, overScorer, transaction, events).advanceBall(SANDBOX);
+        return new MatchService(matches, scripted, overScorer, commentary, transaction, events).advanceBall(SANDBOX);
     }
 
     String newFan(String name) {

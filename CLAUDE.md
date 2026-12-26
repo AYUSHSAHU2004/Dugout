@@ -78,7 +78,7 @@ Same shape in REST and WS; WS adds nothing else to a ball.
   "wicket":null,        // or {"playerOut":"..","kind":"caught","fielder":".."}
   "shot":"cover drive","zone":"covers",
   "score":{"battingTeam":"..","runs":98,"wickets":2,"overs":"12.4","runRate":7.74,"target":null},
-  "commentary":null,
+  "commentary":"..",    // the bank line; null only if picking one failed
   "ts":"ISO-8601 time of DB commit"
 }
 ```
@@ -87,12 +87,12 @@ Same shape in REST and WS; WS adds nothing else to a ball.
 
 Everything that is not a ball is its own message on the same WebSocket:
 
-- `{"type":"commentary","matchId":"..","seq":1234,"text":".."}` when the line for ball seq is ready
+- `{"type":"commentary","matchId":"..","seq":1234,"text":".."}` when a live line replaces the line of ball seq
 - `{"type":"over_result",...}` after an over is scored
 - `{"type":"leaderboard",...}` after an over is scored
 - `{"type":"chat",...}` for each new chat message
 
-Never resend a "ball" message. A live ball has `"commentary":null`; later replays and GET /balls include the saved commentary inside the ball.
+Never resend a "ball" message. A live ball already has its bank line. Later replays and GET /balls have the live line instead, if there is one.
 
 ## DOMAIN DECISIONS
 
@@ -142,8 +142,9 @@ Never resend a "ball" message. A live ball has `"commentary":null`; later replay
 
 ### Commentary (built in Phase 10)
 
-- Two layers: a pre-generated AI commentary bank, and live LLM lines. Live lines are used when fans are watching and budget remains.
-- The server picks a bank line by what actually happened on that ball (outcome, extra type or wicket kind, shot, zone) and fills in only the names from that ball's data.
-- Bank lines contain no numbers.
+- Two layers: a pre-generated AI commentary bank for every ball, and live LLM lines for big moments.
+- The bank is a JSON file in the repo, loaded into memory. The server picks a line while it creates the ball, by what actually happened (outcome, extra type or wicket kind, shot), and fills in only the names and the zone from that ball's data. If picking fails, commentary is null and the ball still goes out.
+- Live lines: only for wickets and sixes, only while at least one fan is watching, and only within the COMMENTARY budget. They are asked for after the ball is committed and sent, and replace the bank line if they pass the checks.
+- Bank lines and live lines contain no numbers, except the words "four" and "six" when that is the outcome.
 - README must describe both layers honestly.
-- After every reconnect, once the client has caught up, the UI calls GET /balls?since=<lastSeq - 10> and only fills in missing commentary on balls it already has. It must not add those balls to the feed again.
+- After every reconnect, once the client has caught up, the UI calls GET /balls?since=<lastSeq before the reconnect - 10>, but for at most the newest 100 balls. It only fills in missing or replaced commentary on balls it already has. It must not add those balls to the feed again.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.krikbuzz.IntegrationTest;
+import com.krikbuzz.commentary.CommentaryBank;
 import com.krikbuzz.prediction.OverScorer;
 import com.krikbuzz.scoring.Delivery;
 import com.krikbuzz.scoring.ExtraType;
@@ -38,6 +39,9 @@ class AdvanceBallTest extends IntegrationTest {
 
     @Autowired
     OverScorer overScorer;
+
+    @Autowired
+    CommentaryBank commentary;
 
     @Autowired
     TransactionTemplate transaction;
@@ -78,7 +82,7 @@ class AdvanceBallTest extends IntegrationTest {
 
         // A service made from scratch knows only what is stored, like the app after a restart.
         MatchService restarted = new MatchService(
-                store, new DeliveryGenerator(new Random()), overScorer, transaction, event -> { });
+                store, new DeliveryGenerator(new Random()), overScorer, commentary, transaction, event -> { });
         Ball next = restarted.advanceBall(SANDBOX);
 
         assertThat(next.seq()).isEqualTo(last.seq() + 1);
@@ -136,8 +140,8 @@ class AdvanceBallTest extends IntegrationTest {
     @Test
     void eventIsPublishedOnlyAfterTheCommit() {
         List<Integer> visibleRows = new ArrayList<>();
-        MatchService service = new MatchService(store, new DeliveryGenerator(new Random()), overScorer, transaction,
-                event -> {
+        MatchService service = new MatchService(store, new DeliveryGenerator(new Random()), overScorer, commentary,
+                transaction, event -> {
             Ball ball = ((BallCommitted) event).ball();
             // Another thread uses another connection, so it sees the ball only if it is committed.
             visibleRows.add(CompletableFuture.supplyAsync(() -> jdbc.queryForObject(
@@ -158,7 +162,7 @@ class AdvanceBallTest extends IntegrationTest {
             public GeneratedBall next(MatchState state) {
                 throw new IllegalStateException("broken on purpose");
             }
-        }, overScorer, transaction, event -> { });
+        }, overScorer, commentary, transaction, event -> { });
 
         assertThatThrownBy(() -> broken.advanceBall(SANDBOX)).hasMessage("broken on purpose");
 

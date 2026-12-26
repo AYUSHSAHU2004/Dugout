@@ -16,7 +16,7 @@ public record Ball(String type, String matchId, long seq, int run, int innings, 
     /**
      * Who batted and bowled comes from the state before the ball, because the state after it
      * already describes the next ball. The score comes from the state after it.
-     * commentary and ts are null here. They are read from their own database columns.
+     * commentary and ts are null here. MatchService adds them, and they have their own database columns.
      */
     static Ball of(String matchId, long seq, MatchState before, GeneratedBall generated, MatchState after) {
         Delivery d = generated.delivery();
@@ -29,6 +29,10 @@ public record Ball(String type, String matchId, long seq, int run, int innings, 
                 wicketInfo(d.wicket()), generated.shot(), generated.zone(),
                 ScoreInfo.of(before.battingTeam().name(), score, before.target()),
                 null, null);
+    }
+
+    public Ball withCommentary(String newCommentary) {
+        return withCommentaryAndTime(newCommentary, ts);
     }
 
     Ball withCommentaryAndTime(String newCommentary, Instant newTs) {

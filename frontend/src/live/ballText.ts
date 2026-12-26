@@ -32,7 +32,23 @@ export function labelOf(ball: Ball): string {
   return boundary ?? (ball.runs === 0 ? 'No run' : runs)
 }
 
-/** What happened, made only from the fields of the ball. Shown while there is no commentary line. */
+const WICKET_NAMES: Record<string, string> = { run_out: 'run out', hit_wicket: 'hit wicket' }
+
+/** The plain result above the commentary: "SIX, long-on", "WICKET, caught", "1 run, midwicket". */
+export function headlineOf(ball: Ball): string {
+  if (ball.wicket) {
+    const { kind } = ball.wicket
+    const runs = ball.runs === 0 ? '' : ball.runs === 1 ? ', 1 run' : `, ${ball.runs} runs`
+    return `WICKET, ${WICKET_NAMES[kind] ?? kind}${runs}`
+  }
+  if (ball.runsBat === 4 || ball.runsBat === 6) {
+    const noBall = ball.extraType === 'noball' ? ', off a no ball' : ''
+    return `${ball.runsBat === 6 ? 'SIX' : 'FOUR'}, ${ball.zone}${noBall}`
+  }
+  return ball.runsBat > 0 ? `${labelOf(ball)}, ${ball.zone}` : labelOf(ball)
+}
+
+/** What happened, made only from the fields of the ball. Shown on a wicket, and if there is no commentary. */
 export function detailOf(ball: Ball): string {
   if (ball.wicket) {
     const { playerOut, kind, fielder } = ball.wicket

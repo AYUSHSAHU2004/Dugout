@@ -165,7 +165,49 @@ test('after a reconnect, missing commentary is filled in without adding a row', 
   expect(result.current.balls[2].commentary).toBeNull()
 })
 
-test('a live commentary message changes only its own ball', async () => {
+test('a line that was replaced while away is picked up, also for a ball from before the break', async () => {
+  server.balls = server.balls.map((ball) => ({ ...ball, commentary: 'From the bank.' }))
+  const result = await openLive()
+  await act(async () => sockets[0].breakConnection())
+  server.balls[3] = { ...server.balls[3], commentary: 'Live line.' }
+  const missed = Array.from({ length: 20 }, () => bowl({ commentary: 'From the bank.' }))
+  await pass(500)
+  await act(async () => {
+    sockets[1].sendHello(25)
+    missed.forEach((ball) => sockets[1].send(ball))
+  })
+  await pass(0)
+  expect(seqs(result)).toHaveLength(25)
+  expect(result.current.balls[3].commentary).toBe('Live line.')
+  expect(result.current.balls[2].commentary).toBe('From the bank.')
+})
+
+test('after a long time away, only the newest 100 balls are asked for again', async () => {
+  await openLive()
+  await act(async () => sockets[0].breakConnection())
+  const missed = Array.from({ length: 200 }, () => bowl())
+  await pass(500)
+  await act(async () => {
+    sockets[1].sendHello(205)
+    missed.forEach((ball) => sockets[1].send(ball))
+  })
+  expect(server.ballRequests.at(-1)).toBe(105)
+})
+
+test('an old answer does not undo a line that came as a message in the meantime', async () => {
+  server.balls = server.balls.map((ball) => ({ ...ball, commentary: 'From the bank.' }))
+  const result = await openLive()
+  await act(async () => sockets[0].breakConnection())
+  await pass(500)
+  await act(async () => {
+    sockets[1].sendHello(5) // The request for the lines is on its way now.
+    sockets[1].send({ type: 'commentary', matchId: 'demo', seq: 5, text: 'Live line.' })
+  })
+  await pass(0)
+  expect(result.current.balls[4].commentary).toBe('Live line.')
+})
+
+test('a live commentary message replaces the line of its own ball and is not a ball', async () => {
   const result = await openLive()
   await act(async () => {
     sockets[0].send({ type: 'commentary', matchId: 'demo', seq: 5, text: 'Quick single.' })
@@ -173,6 +215,9 @@ test('a live commentary message changes only its own ball', async () => {
   })
   expect(seqs(result)).toEqual([1, 2, 3, 4, 5])
   expect(result.current.balls[4].commentary).toBe('Quick single.')
+  await act(async () => sockets[0].send({ type: 'commentary', matchId: 'demo', seq: 5, text: 'Even better.' }))
+  expect(seqs(result)).toEqual([1, 2, 3, 4, 5])
+  expect(result.current.balls[4].commentary).toBe('Even better.')
 })
 
 test('results and leaderboards are passed on, and every hello counts as a connection', async () => {

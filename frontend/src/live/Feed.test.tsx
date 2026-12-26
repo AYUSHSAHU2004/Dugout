@@ -47,6 +47,23 @@ test('at most 300 rows are drawn', () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(300)
 })
 
+test('the plain result comes first and the AI line below it, outside of any live region', () => {
+  const six = makeBall(1, { runsBat: 6, runs: 6, zone: 'long-on', commentary: 'That is a huge six.' })
+  const out = makeBall(2, { wicket: { playerOut: 'A1', kind: 'caught', fielder: 'B3' }, commentary: 'Safe hands.' })
+  const plain = makeBall(3, { commentary: null })
+  const { rerender } = render(<Feed balls={[six, out, plain]} skipped={false} />)
+  const text = (seq: number) => document.querySelector(`[data-seq="${seq}"]`)!.textContent!
+  expect(text(1)).toMatch(/SIX, long-on.*That is a huge six\./)
+  // The facts of a wicket do not depend on the AI line.
+  expect(text(2)).toMatch(/WICKET, caught.*A1 is caught by B3.*Safe hands\./)
+  expect(text(3)).toContain('Push, covers')
+  expect(screen.getByText('Safe hands.').closest('[aria-live], [role=status], [role=log], [role=alert]')).toBeNull()
+
+  rerender(<Feed balls={[{ ...six, commentary: 'Gone, all the way.' }, out, plain]} skipped={false} />)
+  expect(text(1)).toContain('Gone, all the way.')
+  expect(text(1)).not.toContain('huge')
+})
+
 test('new balls wait behind a button while the fan reads further down', () => {
   const balls = makeBalls(13)
   const shown = () => document.querySelectorAll('[data-seq]').length

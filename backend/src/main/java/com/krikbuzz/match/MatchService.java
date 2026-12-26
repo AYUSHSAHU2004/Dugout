@@ -1,5 +1,6 @@
 package com.krikbuzz.match;
 
+import com.krikbuzz.commentary.CommentaryBank;
 import com.krikbuzz.prediction.OverResult;
 import com.krikbuzz.prediction.OverScorer;
 import com.krikbuzz.scoring.MatchState;
@@ -15,14 +16,17 @@ public class MatchService {
     private final MatchStore store;
     private final DeliveryGenerator generator;
     private final OverScorer overScorer;
+    private final CommentaryBank commentary;
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
 
     public MatchService(MatchStore store, DeliveryGenerator generator, OverScorer overScorer,
-                        TransactionTemplate transaction, ApplicationEventPublisher events) {
+                        CommentaryBank commentary, TransactionTemplate transaction,
+                        ApplicationEventPublisher events) {
         this.store = store;
         this.generator = generator;
         this.overScorer = overScorer;
+        this.commentary = commentary;
         this.transaction = transaction;
         this.events = events;
     }
@@ -48,7 +52,9 @@ public class MatchService {
         MatchState after = ScoreEngine.apply(before, generated.delivery());
 
         long seq = match.lastSeq() + 1;
-        Ball ball = store.insertBall(Ball.of(matchId, seq, before, generated, after));
+        Ball ball = Ball.of(matchId, seq, before, generated, after);
+        // The bank is in memory, so this takes no time. Live lines come later, see LiveCommentary.
+        ball = store.insertBall(ball.withCommentary(commentary.lineFor(ball)));
         store.updateMatch(matchId, seq, after);
         // In the same transaction, so an over can never be finished without its points, or the other way round.
         OverResult overResult = overScorer.afterBall(matchId, before, generated.delivery(), after);

@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -75,19 +76,21 @@ class TestFan implements WebSocket.Listener {
 
     /** The next ball, hello or test message. The other types can arrive at any time, so they are skipped. */
     JsonNode next() throws InterruptedException {
-        JsonNode message;
-        do {
-            message = next(Duration.ofSeconds(10));
-        } while (List.of("presence", "over_result", "leaderboard").contains(type(message)));
-        return message;
+        return nextWhere(type -> !List.of("presence", "over_result", "leaderboard", "commentary").contains(type));
     }
 
     /** The next message of this type. All others are skipped. */
     JsonNode nextOfType(String type) throws InterruptedException {
+        return nextWhere(type::equals);
+    }
+
+    private JsonNode nextWhere(Predicate<String> wanted) throws InterruptedException {
+        // One limit for all, because presence comes again and again and would start a new wait each time.
+        long end = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         JsonNode message;
         do {
-            message = next(Duration.ofSeconds(10));
-        } while (!type(message).equals(type));
+            message = next(Duration.ofNanos(end - System.nanoTime()));
+        } while (!wanted.test(type(message)));
         return message;
     }
 

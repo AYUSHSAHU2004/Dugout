@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpLlmClientTest {
 
     private static final JsonMapper JSON = new JsonMapper();
-    private static final LlmRequest REQUEST = new LlmRequest("be fair", "{\"message\":\"hi\"}", 50, true);
+    private static final LlmRequest REQUEST = new LlmRequest("be fair", "{\"message\":\"hi\"}", 50, 0.5, true);
     private static final String GOOD = """
             {"choices":[{"message":{"content":"yes"}}],"usage":{"prompt_tokens":7,"completion_tokens":2}}""";
 
@@ -80,7 +80,7 @@ class HttpLlmClientTest {
         assertThat(receivedKey).isEqualTo("Bearer the-key");
         assertThat(receivedBody).isEqualTo(JSON.readTree("""
                 {"model":"the-model","messages":[{"role":"system","content":"be fair"},
-                {"role":"user","content":"{\\"message\\":\\"hi\\"}"}],"max_completion_tokens":50,"temperature":0,
+                {"role":"user","content":"{\\"message\\":\\"hi\\"}"}],"max_completion_tokens":50,"temperature":0.5,
                 "response_format":{"type":"json_object"},"reasoning_effort":"low"}"""));
     }
 

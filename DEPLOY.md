@@ -64,7 +64,7 @@ The values in render.yaml are for Groq's free plan, which allows 10 calls a minu
 
 To change the provider, change these variables and nothing else. Do it in render.yaml, because a manual sync of the Blueprint sets them back to what is written there. Only the keys are changed in the dashboard.
 
-The log line `LLM MODERATION: ok, 260 ms, ...` shows that it works. `REFUSED` means a wrong key, model or setting.
+The log line `LLM MODERATION: ok, 260 ms, ...` shows that it works. `LLM COMMENTARY: ok` appears after a wicket or a six, but only while somebody is watching. `REFUSED` means a wrong key, model or setting.
 
 ### Network
 

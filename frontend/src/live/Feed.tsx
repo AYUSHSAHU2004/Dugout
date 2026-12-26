@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Ball } from '../types'
 import BallMark from './BallMark'
-import { detailOf, endsOver, kindOf, labelOf, sameOver } from './ballText'
+import { detailOf, endsOver, headlineOf, kindOf, sameOver } from './ballText'
 
 const MAX_ROWS = 300
 const SCROLLED_DOWN_PX = 100
@@ -117,7 +117,7 @@ function BallRow({ ball }: { ball: Ball }) {
       <BallMark ball={ball} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline justify-between gap-2">
-          <span className={big ? 'text-lg leading-tight font-extrabold' : 'font-semibold'}>{labelOf(ball)}</span>
+          <span className={big ? 'text-lg leading-tight font-extrabold' : 'font-semibold'}>{headlineOf(ball)}</span>
           <span className="shrink-0 text-sm text-haze tabular-nums">
             {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
           </span>
@@ -125,7 +125,15 @@ function BallRow({ ball }: { ball: Ball }) {
         <p className="text-sm text-haze">
           {ball.bowler} to {ball.batter}
         </p>
-        <p className="mt-0.5 text-sm">{ball.commentary ?? detailOf(ball)}</p>
+        {/* The facts never depend on the AI line below them. */}
+        {(ball.wicket || ball.commentary === null) && <p className="mt-0.5 text-sm">{detailOf(ball)}</p>}
+        {/* The key makes a replaced line a new element, so it fades in. The feed is no live region, so screen
+            readers do not read every line by themselves. */}
+        {ball.commentary !== null && (
+          <p key={ball.commentary} className="animate-fade mt-0.5 text-sm text-light/90 italic">
+            {ball.commentary}
+          </p>
+        )}
       </div>
     </li>
   )

@@ -22,7 +22,7 @@ class LlmServiceTest {
     private final LlmService llm = TestLlm.service(client, TestLlm.SETTINGS, now::get);
 
     private Optional<String> ask(LlmService service) {
-        return service.ask(LlmUse.ASK, new LlmRequest("system", "secret question", 10, false), TIMEOUT);
+        return service.ask(LlmUse.ASK, new LlmRequest("system", "secret question", 10, 0, false), TIMEOUT);
     }
 
     private int callsFor(LlmService service) {
@@ -64,7 +64,7 @@ class LlmServiceTest {
     void everyUseHasItsOwnBudget() {
         LlmService service = TestLlm.service(client, TestLlm.settings("key", 2, 1000));
         for (LlmUse use : LlmUse.values()) {
-            assertThat(service.ask(use, new LlmRequest("s", "u", 10, false), TIMEOUT)).isPresent();
+            assertThat(service.ask(use, new LlmRequest("s", "u", 10, 0, false), TIMEOUT)).isPresent();
         }
     }
 
@@ -132,7 +132,7 @@ class LlmServiceTest {
         client.alwaysAnswer("ok");
         now.addAndGet(29_999);
         assertThat(callsFor(llm)).isZero();
-        assertThat(llm.ask(LlmUse.MODERATION, new LlmRequest("s", "u", 10, false), TIMEOUT)).contains("ok");
+        assertThat(llm.ask(LlmUse.MODERATION, new LlmRequest("s", "u", 10, 0, false), TIMEOUT)).contains("ok");
         now.addAndGet(1);
         assertThat(ask(llm)).contains("ok");
     }

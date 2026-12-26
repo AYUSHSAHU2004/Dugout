@@ -39,6 +39,11 @@ public class MatchFeeds {
         feeds.get(message.matchId()).broadcast(message.json());
     }
 
+    void onRedisCommentary(String text) {
+        CommentaryMessage message = json.readValue(text, CommentaryMessage.class);
+        feeds.get(message.matchId()).replaceCommentary(message.seq(), message.text(), text);
+    }
+
     /** The safety net. If Redis loses a ball or is down, the ball still arrives, only a little later. */
     @Scheduled(fixedDelay = 500)
     void catchUpFromDatabase() {

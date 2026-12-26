@@ -7,6 +7,7 @@ export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 const FIRST_BALLS = 60 // Loaded over REST when the page opens.
 const MAX_BALLS = 600 // Kept in memory. The feed shows fewer.
 const MAX_CHAT = 200
+const MAX_REFILL = 100 // After a long time away, only the newest balls are asked for their lines again.
 const FIRST_RETRY_MS = 500
 const MAX_RETRY_MS = 8000
 // The server sends presence every 5 seconds, so a longer silence means the connection is dead.
@@ -48,6 +49,8 @@ export function useMatchSocket(matchId: string) {
     let missed = 0
     let highestSeen = 0
     let fillingGap = false
+    let refillAfter = 0 // The balls after this one may have got a new line while we were away.
+    const replacedLines = new Set<number>() // Balls whose final line came as a message.
 
     // ---- Connecting ----
 
@@ -162,6 +165,7 @@ export function useMatchSocket(matchId: string) {
           onBall(message)
           break
         case 'commentary':
+          replacedLines.add(message.seq)
           fillCommentary(new Map([[message.seq, message.text]]))
           break
         case 'over_result':
@@ -195,7 +199,10 @@ export function useMatchSocket(matchId: string) {
       setConnections((count) => count + 1)
       catchUpTo = latestSeq
       // If the last connection broke while catching up, keep counting.
-      if (!catchingUp) missed = 0
+      if (!catchingUp) {
+        missed = 0
+        refillAfter = lastSeq.current - 10
+      }
       if (lastSeq.current < catchUpTo) {
         catchingUp = true
         setStatus('catching up')
@@ -264,13 +271,17 @@ export function useMatchSocket(matchId: string) {
 
     // ---- Commentary ----
 
-    /** Lines that were sent while we were away are saved with their balls, so ask for the last few again. */
+    /**
+     * A line that was replaced while we were away is saved with its ball. The missed balls already came with
+     * their newest line, but the few before them did not, so ask for those again.
+     */
     async function refillCommentary() {
       try {
-        const answer = await getBalls(matchId, Math.max(0, lastSeq.current - 10))
+        const answer = await getBalls(matchId, Math.max(0, refillAfter, lastSeq.current - MAX_REFILL))
         const lines = new Map<number, string>()
         for (const ball of answer.balls) {
-          if (ball.commentary !== null) lines.set(ball.seq, ball.commentary)
+          // This answer can be older than a message that came in the meantime. Then the message is right.
+          if (ball.commentary !== null && !replacedLines.has(ball.seq)) lines.set(ball.seq, ball.commentary)
         }
         fillCommentary(lines)
       } catch {
@@ -280,9 +291,10 @@ export function useMatchSocket(matchId: string) {
 
     /** Only changes balls that we already have. It never adds one. */
     function fillCommentary(lines: Map<number, string>) {
-      list = list.map((ball) =>
-        ball.commentary === null && lines.has(ball.seq) ? { ...ball, commentary: lines.get(ball.seq)! } : ball,
-      )
+      list = list.map((ball) => {
+        const line = lines.get(ball.seq)
+        return line === undefined || line === ball.commentary ? ball : { ...ball, commentary: line }
+      })
       if (!catchingUp) setBalls(list)
     }
 

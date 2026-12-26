@@ -53,6 +53,19 @@ public class MatchFeed {
         }
     }
 
+    /** Changes the line of a ball in the ring and tells the fans. message is the finished JSON for them. */
+    synchronized void replaceCommentary(long seq, String line, String message) {
+        if (seq > lastSeq) {
+            // The ball itself has not arrived yet. The one in the database already has the new line.
+            catchUp();
+        }
+        // First the ring, then the message. So a fan who gets the ball too late for the message, gets it with
+        // the new line. If the ball is too old for the ring, nothing changes there.
+        ring.computeIfPresent(seq, (key, ballJson) ->
+                json.writeValueAsString(json.readValue(ballJson, Ball.class).withCommentary(line)));
+        broadcast(message);
+    }
+
     private void appendFromDatabase(long upToSeq) {
         for (Ball ball : store.findBalls(matchId, lastSeq, upToSeq)) {
             append(ball.seq(), json.writeValueAsString(ball));
@@ -84,7 +97,7 @@ public class MatchFeed {
         clients.remove(client);
     }
 
-    int clientCount() {
+    public int clientCount() {
         return clients.size();
     }
 }

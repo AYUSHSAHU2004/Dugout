@@ -50,7 +50,7 @@ public class LiveConfig implements WebSocketConfigurer {
         container.setConnectionFactory(connectionFactory);
         // BallListenerStarter starts it. Spring would stop the whole app if Redis is down at that moment.
         container.setAutoStartup(false);
-        // One thread, so balls are taken in the order in which they arrive.
+        // One thread, so messages are taken in the order in which they arrive.
         container.setTaskExecutor(Executors.newSingleThreadExecutor(Thread.ofVirtual().factory()));
         container.addMessageListener(
                 (message, pattern) -> feeds.onRedisMessage(new String(message.getBody(), StandardCharsets.UTF_8)),
@@ -58,6 +58,9 @@ public class LiveConfig implements WebSocketConfigurer {
         container.addMessageListener((message, pattern) ->
                         feeds.onRedisFanMessage(new String(message.getBody(), StandardCharsets.UTF_8)),
                 new ChannelTopic(FanMessagePublisher.CHANNEL));
+        container.addMessageListener((message, pattern) ->
+                        feeds.onRedisCommentary(new String(message.getBody(), StandardCharsets.UTF_8)),
+                new ChannelTopic(CommentaryPublisher.CHANNEL));
         return container;
     }
 }

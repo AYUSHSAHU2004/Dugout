@@ -3,6 +3,7 @@ package com.krikbuzz.live;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.krikbuzz.IntegrationTest;
+import com.krikbuzz.commentary.CommentaryBank;
 import com.krikbuzz.match.Ball;
 import com.krikbuzz.match.DeliveryGenerator;
 import com.krikbuzz.match.MatchService;
@@ -41,6 +42,9 @@ class LiveSocketTest extends IntegrationTest {
 
     @Autowired
     OverScorer overScorer;
+
+    @Autowired
+    CommentaryBank commentary;
 
     @Autowired
     TransactionTemplate transaction;
@@ -260,7 +264,8 @@ class LiveSocketTest extends IntegrationTest {
 
     /** Stores balls but publishes nothing, as if Redis were down. */
     private MatchService silentService() {
-        return new MatchService(store, new DeliveryGenerator(new Random()), overScorer, transaction, event -> { });
+        return new MatchService(store, new DeliveryGenerator(new Random()), overScorer, commentary, transaction,
+                event -> { });
     }
 
     private static List<Long> seqs(long from, long to) {

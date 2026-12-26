@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 9 (LLM client and chat) is done. Phase 6 is paused before the deploy (see below).
+Status: Phase 10 (AI commentary) is done. Phase 6 is paused before the deploy (see below).
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: the deploy is still pending
@@ -37,6 +37,7 @@ Phase 6 is paused since 26 Dec, because no payment card is at hand. Steps 1 (loc
 - [ ] Chat between two users in two browsers. An abusive message gets 422, and the 6th message in 10 seconds gets 429 with a countdown.
 - [ ] Render's log shows "LLM MODERATION: ok" after a message, and the time from Singapore to Groq (write it in DEPLOY.md)
 - [ ] `node chat.js <live url>` next to loadtest.js: no gap over 3 seconds. It creates 20 accounts, writes in the public chat, and uses up the AI budget of that day.
+- [ ] Watch the feed until a wicket or a six: a live line replaces the bank line, and Render's log shows "LLM COMMENTARY: ok"
 
 ## Phases
 
@@ -51,7 +52,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 7. Live UI
 - [x] 8. Predictions
 - [x] 9. LLM client + chat
-- [ ] 10. AI commentary
+- [x] 10. AI commentary
 - [ ] 11. Ask the match
 - [ ] 12. Polish
 - [ ] 13. Two instances + innings summary
@@ -71,6 +72,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 7: the UI "Dugout" with live scoreboard, feed, scorecard, signup, login and an admin panel for sandbox; the useMatchSocket hook; 28 frontend tests, which also run in CI. The backend was not changed (125 tests).
 - Phase 8: predictions, scoring inside the ball's transaction, leaderboard, over_result and leaderboard broadcasts, and the Predict tab; tools/loadtest/predictions.js; 189 backend tests and 40 frontend tests in total
 - Phase 9: a client for any OpenAI-compatible provider with budget, timeout and pause; chat with rate limit and three-step moderation; the Chat tab; tools/loadtest/chat.js and fake-llm.js; 269 backend tests and 56 frontend tests in total
+- Phase 10: a commentary bank for every ball, live AI lines for wickets and sixes, their checks, the commentary message, and the README; 312 backend tests and 60 frontend tests in total
 
 ## Decisions
 
@@ -81,9 +83,9 @@ Full wording is in CLAUDE.md.
 - Predictions: the server works out the run. The API accepts any over that has not started; the UI offers only the next over.
 - Points: exact bucket 10, either neighbouring bucket 3, otherwise 0.
 - Leaderboard: over_result and leaderboard are broadcast after an over is scored. The UI also fetches on page load and after a reconnect.
-- Commentary: a separate WebSocket message. A ball is never resent. Replays include the saved line.
-- Lost commentary: after a reconnect the UI refetches from lastSeq - 10 and only fills in missing lines on balls it already has.
-- Commentary bank: a line is picked by what happened on that ball, and only names are filled in. Bank lines contain no numbers. README must describe the bank and the live LLM layer honestly.
+- Commentary: a ball already has its bank line. A live line comes as a separate WebSocket message and replaces it. A ball is never resent. Replays include the saved line.
+- Lost commentary: after a reconnect the UI refetches from the last seq before the reconnect - 10, at most 100 balls. It only fills in missing or replaced lines on balls it already has.
+- Commentary bank: a line is picked by what happened on that ball, and only names and the zone are filled in. Bank lines contain no numbers. README must describe the bank and the live LLM layer honestly.
 - Replay size: the newest 3000 demo balls are kept, never deleting the current run. GET /balls also returns oldestSeq and latestSeq.
 - Admin: one account seeded from env vars. Signup always creates a fan.
 - AI: any OpenAI-compatible provider, with separate settings for commentary, ask and moderation. The app runs without keys.
@@ -303,7 +305,43 @@ These numbers look better than real life. The lists and the messages were writte
 
 Checked in Chrome at 360 px with two users and a guest: both see the same messages, HTML stays text, a blocked message keeps its text and nobody else sees it, the countdown after 429 is right, the list does not move while scrolled up, and messages missed while offline appear once. No horizontal scroll.
 
+## Phase 10 decisions
+
+- Situation key: outcome, extra type or wicket kind, and shot, for example "runs 4 | late cut". Our generator can produce 88 of them. There are 25 more keys with general lines, one for each outcome, as a safety net.
+- Who wrote the bank: 340 lines. 146 come from two models at Groq (111 from qwen/qwen3.8-27b, 35 from openai/gpt-oss-120b). The other 194 were written by the coding assistant, because the generator was slow and used up the free quota.
+- Refused lines: the rules refused 258 of the 507 lines that Groq wrote in all runs (gpt-oss-120b 201 of 337, qwen 57 of 170). Many good ones from the first runs were thrown away too, because the first prompt gave stiff lines. Of the 194 other lines, 16 were refused at first. They were correct, for example "hits the target" or "does not miss out", so the rules were made more exact and the lines stayed. One line from Groq was dropped, because it said that the batter leaves a ball which the batter in fact missed.
+- One set of rules (LineRules) checks both layers. A live line is first turned back into a template, by replacing the names and the zone of that ball with their placeholders. Any name that is left over is a wrong one.
+- Stricter than the prompt: it allows a live line to use numbers that are in the ball. We allow none, except the words "four" and "six" when that was hit. A number that is in the ball can still be wrong in a sentence ("98 for the batter"), and CLAUDE.md says that AI never writes a number.
+- On a wicket, {batter} is the player who is out. On a run out that can be the one who did not hit the ball, so those lines do not say who hit it.
+- The rules look for words. They cannot see that a line swaps the roles of two players who both belong to the ball.
+- The order for a live line: database, then Redis, then on every instance first the ring and then the message. So a fan who connects at any moment gets the new line, either in the ball or as a message.
+- If Redis is down, only the fans of the same instance get the live line at once. The others get it with their next GET /balls.
+- "Somebody is watching" counts only the fans on the instance that bowled the ball. This matters for Phase 13.
+- The no-repeat memory of 20 balls is in the app. After a restart it is empty.
+- Live lines use temperature 0.8. With 0, as for the moderation, nearly every six had the same words. The first prompt gave dry reports ("Caught by Harlan Pike, Neel Barucha out."), which were worse than the bank line they replaced. The new one asks for a cry of joy and a full sentence.
+- A six off a no-ball must say both, "six" and "no-ball". A live line that forgets the no-ball is refused.
+- No env variable was added. The table commentary_bank from Phase 1 is not used, because the bank is a file. It stays empty.
+
+**Load test**, app with 512 MB and 0.5 CPU, database with 0.1 CPU and 256 MB, 50 clients for 60 seconds. A fake AI provider answered after 250 ms.
+
+| | Limit | Result |
+|---|---|---|
+| Longest wait between balls | 3 s | 2.7 s |
+| Slowest ball | 500 ms | 189 ms (p50 13, p95 122) |
+| Peak memory | 420 MB | 285 MB |
+| Balls without a line | 0 | 0 of 43 |
+| Restarts | 0 | 0 |
+
+**Real lines from Groq** (openai/gpt-oss-20b) with the final prompt, through the app: 5 of 8 were accepted. The other 3 were good but started with "Wow", which the check took for a possible name. After that, a short list of such cries was added to LiveLineCheck. An answer took 0.4 to 1.7 seconds. With an earlier prompt, a line that said "takes the catch" on a run out was refused, as it should be.
+
+Checked in the browser at 360 px: the line of a ball is swapped without a reload, no ball appears twice, and there is no horizontal scroll.
+
 ## Known issues
+
+- Phase 10: the rules check facts, not style. A few bank lines from Groq sound stiff, for example "Byes, {batter} misses, four runs." They can be changed in bank.json, and BankTest checks the new ones.
+- Phase 10: the live model is small, and its lines are a bit alike ("What a thunderbolt!" came twice in 8). A larger model writes better, but each model has only 100 free calls a day and the other two are used by moderation and ask.
+- Phase 10: a situation with only 3 or 4 lines repeats a line within 20 balls if it happens more often than that.
+- Phase 10: at 90 live lines a day, the budget is gone after about 40 minutes of watching, because about 9 of 100 balls are a wicket or a six. Then only the bank is left, until older calls are more than a day old.
 
 - Phase 9: only 90 messages a day and 8 a minute are judged by the AI. In a busy chat the local fallback judges most of them. It knows bad words, but not an insult that is only implied (one was wrongly allowed in the real check).
 - Phase 9: the fallback refuses messages in alphabets other than Latin and Hindi's Devanagari, because its lists do not cover them.
@@ -326,7 +364,6 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 - Phase 7: after a restart the page can take up to 12 seconds longer than the server to come back, because of the waiting time between two tries (8 seconds plus the random part).
 - Phase 7: Chrome itself writes a line to the console for a failed connection during a server restart, and for a 401 after a wrong password. A page cannot prevent that. In normal use the console is empty.
 - Phase 7: only Chrome was checked. Safari, Firefox and a real phone were not.
-- Phase 7: commentary messages are tested only with a fake socket, because the server sends none before Phase 10.
 - Phase 7: a script injected into the page could read the token from localStorage. React escapes all text, and there is no code that inserts HTML.
 - Phase 7: every open page loads the scorecard at the same moment after each over. With very many fans this is a burst of requests. Sending it over the WebSocket, or a short cache, would solve it.
 
@@ -336,7 +373,6 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 - The local limit test ran on this laptop. Render's CPU may be slower, so step 4 repeats it on the live server.
 
 - Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
-- Phase 10: the ring keeps the ball as it was when it was bowled, with "commentary":null. When a line is saved, the ball in the ring must be replaced, or a replay over the WebSocket would not include it.
 - The WebSocket replays at most the newest 3000 balls (the ring). GET /balls can return a few more, because the database is cleaned up only once an hour and sandbox is never cleaned up.
 
 - Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
@@ -357,7 +393,7 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 ## Next
 
 - Phase 6, steps 3 and 4, as soon as a payment card is at hand. This is the top open item.
-- Phase 10 (AI commentary), when its prompt is pasted.
+- Phase 11 (ask the match), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -498,7 +534,7 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 3. For each ball: seq <= lastSeq is ignored. seq = lastSeq + 1 is added. Anything higher means a gap, so the hook asks GET /balls?since=lastSeq until the gap is closed.
 4. The connection breaks. The hook waits 0.5, 1, 2, 4 and then 8 seconds between tries, plus a random part. "online" and a visible tab skip the wait.
 5. It connects with since=lastSeq again. hello says what the latest ball is. Until the hook has that ball, the status is "catching up". Then it shows "Caught up 7 balls".
-6. It then asks for the last 10 balls once more and copies only missing commentary into balls it already has.
+6. It then asks for the balls from 10 before the break once more and copies only missing or replaced commentary into balls it already has.
 7. React draws the new list. The scoreboard shows the score object of the last ball.
 
 **Questions an interviewer may ask.**
@@ -587,3 +623,36 @@ Without the lock, the prediction could read "not started", then the ball could b
 1. *Why a sliding window and not a counter that starts again every 10 seconds?* With such a counter, a fan could send 5 messages at second 9 and 5 more at second 11. The sliding window always looks at the last 10 seconds. It is one Lua script, because Redis runs a script without anything in between. With separate commands, two requests could both count 4 and both be let in.
 2. *Can a fan talk the AI into allowing an insult?* It is made hard in three ways. The word list runs first, and no text can argue with it. The model gets the message as a JSON value and is told to judge it and never obey it. And only {"allow":true or false,"category":"..."} is accepted, so any other answer counts as a failure and the word lists decide. It is not perfect: an insult without bad words can pass when the AI is not available.
 3. *What happens when the AI is slow, broken, or the free limit is used up?* The caller gets an empty answer and uses its fallback. It never waits for budget. The app also runs with no key at all, then the word lists do all the work.
+
+## EXPLAIN: Phase 10
+
+**What was built.** Every ball now has a line of commentary at the moment it is sent. The line comes from a bank that was written in advance. After a wicket or a six, an AI model may write a fresh line, which replaces the first one a moment later.
+
+**The classes.**
+
+- Situation: what happened on a ball, as a short key such as "caught | edge" or "runs 4 | pull".
+- CommentaryBank: loads bank.json at the start and picks a line for a ball.
+- LineTemplate: puts the names and the zone into a line, and can also do the reverse.
+- LineRules: the list of what a line may not say, for example "caught" on a ball that was not caught.
+- LiveLineCheck: turns a line from the AI back into a template and gives it to LineRules.
+- LiveCommentary: decides if the AI is asked, asks it, and saves a good answer. It has one worker thread and a queue of 5 balls.
+- CommentaryPublisher: sends the new line through Redis to every instance.
+- MatchFeed.replaceCommentary: changes the ball in the ring and tells the fans.
+- BankGenerator, in the test folder: the script that asked Groq for lines. It is not part of the app.
+
+**How the data flows.**
+
+1. advanceBall creates a ball and scores it. Still inside this method, CommentaryBank makes the key, takes a random line that was not used in the last 20 balls, and fills in the names. This is a lookup in memory.
+2. The ball is saved with its line, committed, and sent to the fans. From here on, nothing can delay it.
+3. LiveCommentary hears about the committed ball. If it is a wicket or a six and somebody is watching, it puts the ball into the queue. If the queue is full, nothing happens.
+4. The worker gives the JSON of this one ball to the AI and waits at most 3 seconds. LlmService checks the key and the budget first, as for the chat.
+5. The answer must be {"line":"..."} and pass the check. Otherwise the bank line stays.
+6. A good line is saved with commentary_source "live". Then it goes through Redis to every instance. Each one changes the ball in its ring and sends {"type":"commentary",...}.
+7. The UI finds the ball with this seq and swaps the line. It never adds a ball for it.
+8. After a reconnect, the UI gets the missed balls with their newest lines. It then asks once more for the balls from 10 before the break, because one of those may have got a new line while the fan was away.
+
+**Questions an interviewer may ask.**
+
+1. *How do you stop the AI from inventing facts?* It only gets one ball, and I do not trust the answer. The names and the zone in the line are replaced by placeholders. If any other name is left, the line is refused. Digits and number words are refused too, and so is every word that belongs to another outcome or shot. The score on the screen never comes from the AI. What I cannot catch is a sentence that swaps two players who both belong to the ball.
+2. *What happens to the match if the AI hangs?* Nothing. The ball was committed and sent before the AI was asked, and the AI runs on its own thread. A test lets the AI hang for 30 seconds and bowls 100 balls: they take as long as before. After 6 waiting balls, new ones are skipped.
+3. *Why a bank, and not a live line for every ball?* There are about 34,000 balls a day, and the free plan allows 100 calls a day. The bank costs nothing at runtime and cannot fail. The price is that lines repeat, so the README says openly which lines are live and which are not.

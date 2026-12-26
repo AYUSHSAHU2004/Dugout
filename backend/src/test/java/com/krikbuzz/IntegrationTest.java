@@ -26,8 +26,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "ADMIN_PASSWORD=" + IntegrationTest.ADMIN_PASSWORD,
         // The demo match bowls one ball when the app starts and then stays still, so tests are not disturbed.
         "SIM_INTERVAL_MS=3600000",
-        // Also hides the real keys in .env. Only moderation is set up, and FakeLlmClient answers for it.
-        "LLM_COMMENTARY_API_KEY=",
+        // Also hides the real keys in .env. FakeLlmClient answers for the uses that are set up.
+        "LLM_COMMENTARY_API_KEY=test-key",
+        "LLM_COMMENTARY_BASE_URL=http://llm.invalid",
+        "LLM_COMMENTARY_MODEL=test-model",
+        "LLM_COMMENTARY_RPM=1000",
+        "LLM_COMMENTARY_RPD=10000",
         "LLM_ASK_API_KEY=",
         "LLM_MODERATION_API_KEY=test-key",
         "LLM_MODERATION_BASE_URL=http://llm.invalid",

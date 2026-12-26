@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { changesScorecard, detailOf, kindOf, labelOf, markOf, requiredRate } from './ballText'
+import { changesScorecard, detailOf, headlineOf, kindOf, labelOf, markOf, requiredRate } from './ballText'
 import { makeBall } from './testServer'
 
 const score = { battingTeam: 'Team A', runs: 100, wickets: 3, overs: '12.4', runRate: 7.89, target: 167 }
@@ -18,6 +18,15 @@ test('every kind of ball has its own mark and words', () => {
     ['four', '5nb', 'Four, off a no ball'],
     ['wicket', '1W', 'Wicket, 1 run'],
     ['dot', '0', 'No run'],
+  ])
+  expect([four, six, wide, noBallFour, runOut, dot, makeBall(1)].map(headlineOf)).toEqual([
+    'FOUR, covers',
+    'SIX, covers',
+    'Wide, 2 runs',
+    'FOUR, covers, off a no ball',
+    'WICKET, run out, 1 run',
+    'No run',
+    '1 run, covers',
   ])
   expect(detailOf(runOut)).toBe('A2 is run out by B3')
   expect(detailOf(dot)).toBe('Push, covers')

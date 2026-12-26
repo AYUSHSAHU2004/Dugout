@@ -1,0 +1,568 @@
+{
+  "bowled": [
+    "Bowled! {bowler} knocks back the stumps, and {batter} has to go.",
+    "{bowler} beats {batter} and hits the stumps. What a moment!"
+  ],
+  "bowled | missed drive": [
+    "Bowled! {batter} goes for the drive, misses, and {bowler} crashes into the stumps.",
+    "Through the gate! {batter} goes for the big drive, and {bowler} sends the bails flying.",
+    "Timber! {batter} drives at thin air, and {bowler} has knocked back the stumps."
+  ],
+  "bye 1": [
+    "{batter} misses, the keeper fumbles, and they take a bye.",
+    "{bowler} beats everybody, and they sneak a bye."
+  ],
+  "bye 1 | play and miss": [
+    "{batter} swings and misses, the keeper fumbles, and they sneak a bye.",
+    "Past the bat and past the keeper! {batter} sets off, and they pinch a bye.",
+    "{bowler} beats the bat, but the ball gets away from the keeper. A bye is the result."
+  ],
+  "bye 2": [
+    "{batter} misses, the ball gets past the keeper, and they run byes.",
+    "{bowler} beats everybody, and they turn for more byes."
+  ],
+  "bye 2 | play and miss": [
+    "{batter} misses it, and the batters take byes.",
+    "Play and miss from {batter}, and they run for byes.",
+    "Missed by {batter}, and the batters run for byes."
+  ],
+  "bye 4": [
+    "{batter} misses, the keeper misses, and it is four byes!",
+    "{bowler} beats everybody, and the byes run all the way to the rope."
+  ],
+  "bye 4 | play and miss": [
+    "Byes, {batter} misses and it goes for four.",
+    "Byes, {batter} misses, four runs.",
+    "Byes, {batter} misses, it reaches the rope."
+  ],
+  "caught": [
+    "Caught! {fielder} takes it, and {batter} has to go.",
+    "{fielder} makes no mistake with the catch, and {bowler} has the wicket of {batter}."
+  ],
+  "caught | cut": [
+    "Caught! {batter} cuts it and {fielder} takes it at {zone}.",
+    "Out! {batter} cuts it, {fielder} holds on at {zone}.",
+    "Taken! {batter} cuts it, {fielder} snags it at {zone}."
+  ],
+  "caught | drive": [
+    "Caught! {fielder} takes it at {zone}, {batter} is out.",
+    "{fielder} holds on at {zone}, {batter} is dismissed.",
+    "Taken at {zone}! {fielder} gets the catch, {batter} is out."
+  ],
+  "caught | edge": [
+    "Edged, and safely held! {fielder} makes no mistake at {zone}, and {batter} is on the way back.",
+    "A thin edge from {batter}, and {fielder} takes it low at {zone}. What a grab!",
+    "{bowler} finds the edge at last! {fielder} is waiting at {zone}, and the catch is taken."
+  ],
+  "caught | lofted drive": [
+    "Caught at {zone}! {fielder} takes it, and {batter} has to go.",
+    "{fielder} snags the catch at {zone}, {batter} is dismissed."
+  ],
+  "caught | pull": [
+    "{batter} pulls it straight up in the air, and {fielder} takes a calm catch at {zone}.",
+    "Top of the bat! {batter} went hard at the pull, and {fielder} holds it at {zone}.",
+    "The pull is on, but {fielder} is right underneath it at {zone}. Caught, and {batter} has to go."
+  ],
+  "caught | slog sweep": [
+    "{batter} goes for glory with the slog sweep, and {fielder} takes the catch at {zone}!",
+    "High, high, and held! {fielder} waits patiently at {zone}, and the slog sweep costs {batter} dearly.",
+    "All or nothing from {batter}, and it is nothing! The slog sweep is caught by {fielder} at {zone}."
+  ],
+  "hit_wicket": [
+    "Oh no, {batter} has disturbed the stumps. Hit wicket!",
+    "Hit wicket! {batter} cannot believe it, and {bowler} gladly takes it."
+  ],
+  "hit_wicket | pull": [
+    "Oh no, {batter} has trodden on the stumps! The pull ends in hit wicket.",
+    "{batter} swivels to pull, and down come the bails. Hit wicket, how unlucky is that!",
+    "Hit wicket! {batter} goes too deep for the pull and disturbs the stumps. {bowler} will take it."
+  ],
+  "lbw": [
+    "Up goes the finger! {batter} is lbw to {bowler}.",
+    "Trapped in front! {bowler} gets {batter} leg before."
+  ],
+  "lbw | missed flick": [
+    "Huge shout from {bowler}, and up goes the finger! {batter} misses the flick and is lbw.",
+    "That looked plumb! {batter} plays across it, misses the flick, and is gone leg before.",
+    "Trapped in front! {bowler} beats the flick, and {batter} is on the way back, lbw."
+  ],
+  "legbye 1": [
+    "Off the pads of {batter}, and they take a leg bye.",
+    "{batter} gets no bat on it, but they steal a leg bye."
+  ],
+  "legbye 1 | missed flick": [
+    "{batter} misses the flick, it rolls off the pads, and they steal a leg bye.",
+    "Off the pads towards {zone}, and {batter} calls early. That will be a leg bye.",
+    "No bat on that flick from {batter}, but they scamper through for a leg bye."
+  ],
+  "legbye 2": [
+    "Off the pads of {batter}, and they come back for more leg byes.",
+    "{batter} gets no bat on it, but they run hard for leg byes."
+  ],
+  "legbye 2 | missed flick": [
+    "Missed flick from {batter} brushes the pads, and leg byes race toward {zone} for quick runs.",
+    "A flick attempt by {batter} clips the pads, and leg byes roll fast toward {zone}.",
+    "Pads meet the missed flick from {batter}, leg byes rush to {zone} as the batters dash."
+  ],
+  "legbye 4": [
+    "Off the pads of {batter}, and away it runs for four leg byes!",
+    "{batter} gets no bat on it, but the leg byes go all the way to the rope."
+  ],
+  "legbye 4 | missed flick": [
+    "Leg byes, {batter} misses the flick and it goes for four.",
+    "Leg byes, {batter} misses the flick, four runs.",
+    "Leg byes, {batter} misses the flick, it reaches the rope."
+  ],
+  "noball 0": [
+    "{bowler} has overstepped, and that is a no-ball.",
+    "No-ball from {bowler}. {batter} cannot make more of it."
+  ],
+  "noball 0 | cut": [
+    "No-ball, {batter} cuts it towards {zone} and stays put.",
+    "That is a no-ball, {batter} cuts it towards {zone} and holds.",
+    "No-ball, {batter} cuts it towards {zone} and does not run.",
+    "A no-ball, {batter} cuts it towards {zone} and stays."
+  ],
+  "noball 0 | defence": [
+    "No-ball, {batter} defends it towards {zone} and stays put.",
+    "That is a no-ball, {batter} defends it towards {zone} and holds.",
+    "No-ball, {batter} defends it towards {zone} and does not run.",
+    "A no-ball, {batter} defends it towards {zone} and stays."
+  ],
+  "noball 0 | drive": [
+    "{bowler} has overstepped! {batter} drives firmly to {zone}, but it is a no-ball anyway.",
+    "There goes the siren for a no-ball. {batter} drives, but {zone} is well guarded.",
+    "A no-ball from {bowler}, and {batter} can only drive it straight to {zone}."
+  ],
+  "noball 0 | play and miss": [
+    "No-ball, and {batter} misses it completely.",
+    "That is a no-ball, {batter} plays and misses.",
+    "No-ball, {batter} swings and misses.",
+    "A no-ball, {batter} misses the shot."
+  ],
+  "noball 0 | push": [
+    "No-ball called against {bowler}, as {batter} pushes gently to {zone}.",
+    "{batter} pushes it to {zone} and stays home, but {bowler} has bowled a no-ball.",
+    "Just a push to {zone} from {batter}, but that front foot was over. No-ball!"
+  ],
+  "noball 1": [
+    "No-ball from {bowler}, and {batter} takes a run as well.",
+    "{batter} gets a run, and the umpire calls no-ball too."
+  ],
+  "noball 1 | cut": [
+    "No-ball from {bowler}, and {batter} cuts it to {zone} for a run as well.",
+    "{batter} cuts towards {zone} and jogs through, and it is a no-ball too!",
+    "Costly from {bowler}! A no-ball, and {batter} cuts it away for an easy run."
+  ],
+  "noball 1 | drive": [
+    "No-ball! {batter} drives it towards {zone} and they run.",
+    "No-ball called, and {batter} drives towards {zone} for a run.",
+    "{batter} gets a no-ball and drives towards {zone} for a run.",
+    "No-ball! {batter} plays the drive towards {zone} for a run."
+  ],
+  "noball 1 | flick": [
+    "No-ball! {batter} flicks it towards {zone} and they run.",
+    "No-ball called, and {batter} flicks towards {zone} for a run.",
+    "{batter} gets a no-ball and flicks towards {zone} for a run.",
+    "No-ball! {batter} plays the flick towards {zone} for a run."
+  ],
+  "noball 1 | glance": [
+    "No-ball, and {batter} glances it towards {zone} for an easy run.",
+    "That is a no-ball, {batter} works it towards {zone} and takes the extra.",
+    "No-ball called, {batter} glances softly towards {zone} to add a run.",
+    "A no-ball, {batter} glances it towards {zone} and the batters cross."
+  ],
+  "noball 1 | nudge": [
+    "No-ball! {batter} nudges it towards {zone} and they run.",
+    "No-ball called, and {batter} nudges towards {zone} for a run.",
+    "{batter} gets a no-ball and nudges towards {zone} for a run."
+  ],
+  "noball 1 | push": [
+    "{bowler} oversteps for a no-ball, and {batter} pushes to {zone} and trots through.",
+    "A push to {zone}, a quick run for {batter}, and a no-ball on top of that.",
+    "No-ball! {batter} pushes it towards {zone} and makes {bowler} pay with a run."
+  ],
+  "noball 1 | steer": [
+    "{batter} steers it down to {zone} for a run, and the umpire calls no-ball as well.",
+    "No-ball from {bowler}, and a cheeky little steer to {zone} brings {batter} a run.",
+    "Clever from {batter}, who steers the no-ball towards {zone} and jogs through."
+  ],
+  "noball 4": [
+    "No-ball, and {batter} hits it for four!",
+    "It gets worse for {bowler}! A no-ball, and it goes for four."
+  ],
+  "noball 4 | cover drive": [
+    "No-ball, and {batter} does not miss out! A gorgeous cover drive races away for four.",
+    "{batter} creams the cover drive for four, and {bowler} had overstepped too. No-ball!",
+    "It gets worse for {bowler}! A no-ball, and that cover drive from {batter} is four all the way."
+  ],
+  "noball 4 | cut": [
+    "No-ball, and there is width! {batter} cuts it hard past {zone} for four.",
+    "{batter} slashes the cut past {zone} for four, and it is a no-ball. {bowler} looks miserable.",
+    "A no-ball and a boundary! {batter} cuts, and nobody near {zone} can get there."
+  ],
+  "noball 4 | flick": [
+    "No-ball, and {batter} flicks it towards {zone} for four.",
+    "That is a no-ball, {batter} flicks it towards {zone} for four.",
+    "No-ball, {batter} flicks it towards {zone} and it goes for four.",
+    "A no-ball, {batter} flicks it towards {zone} for four."
+  ],
+  "noball 4 | glance": [
+    "Just a touch from {batter}! The glance runs past {zone} for four, and it is a no-ball too.",
+    "No-ball from {bowler}, and {batter} glances it so finely past {zone} for four.",
+    "{batter} helps the no-ball on its way with a glance, and it races past {zone} to the rope."
+  ],
+  "noball 4 | late cut": [
+    "Oh, that is cheeky! {batter} plays the late cut past {zone} for four, off a no-ball.",
+    "No-ball, and {batter} waits, waits, and finds the late cut. Four past {zone}!",
+    "So delicate from {batter}! A late cut off the no-ball, and it trickles over to the rope at {zone}."
+  ],
+  "noball 4 | pull": [
+    "No-ball and four! {batter} pulls it over {zone}.",
+    "No-ball! {batter} pulls it towards {zone} for four.",
+    "{batter} gets a no-ball and pulls towards {zone} for four.",
+    "No-ball and four! {batter} launches it over {zone}.",
+    "A no-ball call, yet {batter} pulls it hard to {zone} and watches it race to the rope for four.",
+    "The umpire signals no-ball as {batter} pulls the ball past {zone}, a four rolling to the fence.",
+    "No-ball warning ignored, {batter} pulls a fierce shot to {zone} and it rolls for a four."
+  ],
+  "noball 4 | straight drive": [
+    "No-ball, and {batter} drives it straight for four.",
+    "That is a no-ball, {batter} straight drives it for four.",
+    "No-ball, {batter} meets it with a straight drive for four.",
+    "A no-ball, {batter} straight drives it away for four.",
+    "No-ball warning as {batter} fires a straight drive straight to the boundary for four.",
+    "The umpire signals no-ball, yet {batter} still finds the fence with a crisp straight drive.",
+    "Even with a no-ball call, {batter} powers a straight drive that kisses the rope for four."
+  ],
+  "noball 4 | sweep": [
+    "{batter} gets down and sweeps the no-ball past {zone} for four!",
+    "No-ball, and {bowler} is swept away past {zone}. Four to {batter}!",
+    "Down on the knee goes {batter}, and the sweep beats {zone} for four. A no-ball as well!"
+  ],
+  "noball 6": [
+    "No-ball, and {batter} hits it for six!",
+    "What a mess for {bowler}! A no-ball, and {batter} makes it six."
+  ],
+  "noball 6 | hook": [
+    "No-ball signaled, yet {batter} hooks it high over {zone} for a six that dazzles.",
+    "Even with a no-ball, {batter} swings a hook past {zone} and clears the rope for six.",
+    "The umpire calls no-ball, but {batter} still hooks the ball over {zone} for a massive six.",
+    "A no-ball warning can't stop {batter} from hooking a six that soars over {zone}."
+  ],
+  "noball 6 | lofted drive": [
+    "No-ball signaled, yet {batter} lofts a drive over {zone} for a six that thrills the crowd.",
+    "Even with a no-ball, {batter} launches a lofted drive past {zone} and clears the rope for six.",
+    "The umpire calls no-ball, but {batter} still lofts a drive high over {zone} for six."
+  ],
+  "noball 6 | pull": [
+    "No-ball, and {batter} pulls it over {zone} for six.",
+    "That is a no-ball, {batter} pulls it over {zone} for six.",
+    "No-ball, {batter} pulls it over {zone} and it is six.",
+    "A no-ball, {batter} pulls it over {zone} for six.",
+    "No-ball warning, yet {batter} pulls it high over {zone} and clears the rope for a six.",
+    "The umpire signals no-ball, but {batter} still pulls a massive shot over {zone} for six.",
+    "A no-ball call can't stop {batter} from pulling a six that sails over {zone}."
+  ],
+  "noball 6 | slog sweep": [
+    "No-ball, and {batter} slog sweeps it over {zone} for six.",
+    "That is a no-ball, {batter} slog sweeps it over {zone} for six.",
+    "No-ball, {batter} slog sweeps it over {zone} and it is six.",
+    "A no-ball, {batter} slog sweeps it over {zone} for six."
+  ],
+  "run_out": [
+    "Run out! {fielder} is too quick, and {batter} is short.",
+    "Confusion in the middle, and {batter} is run out by {fielder}."
+  ],
+  "run_out | cut": [
+    "The ball skids to {zone}, {fielder} dives and removes {batter} with a clean run out.",
+    "Cut shot to {zone} and {fielder} slides, trapping {batter} in a tight run out."
+  ],
+  "run_out | drive": [
+    "Yes, no, sorry! {fielder} fires it in from {zone}, and {batter} is run out.",
+    "They took on the arm of {fielder} at {zone}, and {batter} is run out by a yard.",
+    "What a throw from {zone}! {fielder} hits the target, and {batter} is run out."
+  ],
+  "run_out | flick": [
+    "Trouble here, both at the same end! {fielder} tidies up from {zone}, and {batter} is run out.",
+    "{fielder} is on it in a flash at {zone}, and {batter} is run out. What a mix-up!",
+    "A flick to {zone}, a hesitation, and {fielder} makes them pay. {batter} is run out."
+  ],
+  "run_out | glance": [
+    "Run out! {fielder} throws it in, and {batter} is short at {zone}.",
+    "Mix-up at the crease, {fielder} gets {batter} run out at {zone}.",
+    "Run out! {batter} cannot make it back, {fielder} is there at {zone}."
+  ],
+  "run_out | nudge": [
+    "Run out! {fielder} throws to {zone} and {batter} is out.",
+    "Run out! {fielder} gets {batter} at {zone}."
+  ],
+  "run_out | push": [
+    "That was never on! {fielder} pounces at {zone}, and {batter} is run out.",
+    "A push to {zone}, a late call, and {batter} is run out by a sharp throw from {fielder}.",
+    "{batter} dives, but it is too late! {fielder} gathers at {zone} and completes the run out."
+  ],
+  "run_out | steer": [
+    "Run out! {fielder} dives at {zone} and {batter} is well short.",
+    "Run out! {batter} cannot make it back as {fielder} throws to {zone}.",
+    "Run out! {fielder} is there at {zone} and {batter} is short."
+  ],
+  "runs 0": [
+    "{bowler} keeps {batter} quiet, and there is no run.",
+    "Nothing doing for {batter}. That is tidy from {bowler}."
+  ],
+  "runs 0 | cut": [
+    "Lovely cut from {batter}, but straight to the man at {zone}.",
+    "{batter} cuts it hard, and {zone} is right in the way. Nothing doing.",
+    "Plenty of power in that cut, but {batter} picks {zone} and has to stay put."
+  ],
+  "runs 0 | defence": [
+    "Defended well by {batter}, the ball goes to {zone}.",
+    "Solid defence from {batter}, the ball rolls to {zone}.",
+    "{batter} defends it towards {zone} and stays put.",
+    "Solid defence from {batter} towards {zone}, no run."
+  ],
+  "runs 0 | drive": [
+    "{batter} drives it straight to {zone} and stays at the crease.",
+    "Clean drive from {batter} towards {zone}, no run taken.",
+    "{batter} plays the drive to {zone} and holds the ground.",
+    "Solid drive towards {zone} by {batter}, and they do not run."
+  ],
+  "runs 0 | play and miss": [
+    "Ooh, how did that miss? {bowler} sails it past the bat, and {batter} can only smile.",
+    "{batter} has a waft at it and hits nothing but fresh air. Well bowled, {bowler}!",
+    "Beaten! {bowler} zips it past the bat, and {batter} plays down the wrong line."
+  ],
+  "runs 0 | push": [
+    "{batter} pushes it to {zone}, thinks about it, and is sent back.",
+    "A careful push to {zone} from {batter}, and {bowler} will take that all day.",
+    "Nothing to see here. {batter} pushes gently to {zone} and settles in again."
+  ],
+  "runs 1": [
+    "{batter} works it away, and they jog through for a run.",
+    "Easy run for {batter}, and they rotate the strike."
+  ],
+  "runs 1 | cut": [
+    "{batter} cuts it down to {zone}, and they stroll through for the run.",
+    "Neat little cut from {batter}, and there is an easy run to {zone}.",
+    "{bowler} offers some width, {batter} cuts to {zone}, and they rotate the strike."
+  ],
+  "runs 1 | drive": [
+    "{batter} drives it towards {zone} and takes an easy run.",
+    "{batter} works the drive to {zone} and strolls back.",
+    "Easy run from {batter}, the drive finds {zone}."
+  ],
+  "runs 1 | flick": [
+    "{batter} flicks it towards {zone} and takes an easy run.",
+    "Quick flick towards {zone} by {batter} for a run.",
+    "{batter} taps it towards {zone} and strolls for a run.",
+    "Easy run from {batter} after the flick towards {zone}."
+  ],
+  "runs 1 | glance": [
+    "Off the hip and away! {batter} glances it to {zone} for a comfortable run.",
+    "{batter} just helps it along with a glance to {zone}, and they jog across.",
+    "Fine touch from {batter}. The glance goes down to {zone}, and they take the run."
+  ],
+  "runs 1 | nudge": [
+    "{batter} nudges it towards {zone} and takes an easy run.",
+    "Quick nudge towards {zone} by {batter} for a run.",
+    "Easy run from {batter} after the nudge towards {zone}."
+  ],
+  "runs 1 | push": [
+    "Quick push from {batter} past {zone} and the runner slides home with ease.",
+    "With a gentle push, {batter} sends it to {zone} and the batsmen jog across for a run.",
+    "The ball rolls from {batter} into {zone}, and they take a quick run without hesitation."
+  ],
+  "runs 1 | steer": [
+    "{batter} opens the face, steers it to {zone}, and trots to the other end.",
+    "Smart cricket. {batter} steers it down to {zone} and picks up a run.",
+    "All soft hands from {batter}, who steers it to {zone} and keeps things ticking."
+  ],
+  "runs 2": [
+    "{batter} finds the gap, and they come back for more.",
+    "Good running from {batter}, who turns quickly and hurries back for more."
+  ],
+  "runs 2 | cut": [
+    "{batter} cuts it into the gap near {zone}, and they hurry back for more.",
+    "Good running! {batter} cuts past {zone}, turns quickly, and gets home easily.",
+    "{batter} cuts it past {zone}, and there is time to come back for more."
+  ],
+  "runs 2 | drive": [
+    "{batter} drives into the gap at {zone}, and they come back for more.",
+    "Not quite all the way, but {batter} drives well towards {zone}, and they turn for more.",
+    "Handsome drive from {batter}! There is work to do at {zone}, and they hurry back for more."
+  ],
+  "runs 2 | flick": [
+    "{batter} flicks it off the pads towards {zone}, and they turn and hurry back.",
+    "All wrist from {batter}! A flick past {zone}, and they come back for more.",
+    "Good call from {batter}, who flicks it to {zone} and is back before the throw."
+  ],
+  "runs 2 | glance": [
+    "{batter} glances it fine of the man, and they rush back for more.",
+    "A tickle down towards {zone} from {batter}, and they turn sharply and come back.",
+    "Lovely glance from {batter}, and a slow pick-up at {zone} brings them back for more."
+  ],
+  "runs 2 | nudge": [
+    "Soft hands from {batter}, a nudge towards {zone}, and they sprint back for more.",
+    "{batter} nudges it into space near {zone}, and off they go, there and back.",
+    "Clever nudge from {batter}, and they turn for more as the throw comes in from {zone}.",
+    "Busy cricket! {batter} nudges it past {zone} and comes back for more."
+  ],
+  "runs 2 | push": [
+    "Just a push from {batter}, but it beats {zone}, and they turn for more.",
+    "{batter} pushes it through the gap at {zone}, and they hustle back in good time.",
+    "Great legs! {batter} pushes it past {zone}, and they come back for more."
+  ],
+  "runs 2 | steer": [
+    "With a smooth steer, {batter} sends it to {zone} and the duo hustle back for extra.",
+    "The ball steers from {batter} toward {zone}, and the batters race back, then turn again."
+  ],
+  "runs 3": [
+    "{batter} finds a big gap, and they keep on running.",
+    "What running! {batter} sets off and simply does not stop."
+  ],
+  "runs 3 | cut": [
+    "{batter} cuts it hard towards {zone} and they keep running.",
+    "Big cut from {batter} towards {zone}, and the batters sprint.",
+    "{batter} slices it towards {zone}, and they are still running.",
+    "{batter} cuts it towards {zone} and they keep running."
+  ],
+  "runs 3 | drive": [
+    "{batter} drives it past {zone}, and look at them go! They just keep running.",
+    "It is hauled in just short! {batter} drives beautifully towards {zone}, and they run hard all the way.",
+    "Super drive from {batter}, a long way back to {zone}, and lungs burning in the middle."
+  ],
+  "runs 3 | flick": [
+    "{batter} flicks it towards {zone} and they keep running.",
+    "Hard flick towards {zone} by {batter}, and they sprint.",
+    "{batter} taps it towards {zone}, and the batters run hard.",
+    "With a sharp flick, {batter} sends it to {zone} and the runners sprint hard, never slowing.",
+    "Flicked ball to {zone} by {batter} sees the duo dash back, turning over and over for runs."
+  ],
+  "runs 3 | glance": [
+    "{batter} glances it towards {zone} and they keep running.",
+    "Soft glance towards {zone} by {batter}, and they sprint."
+  ],
+  "runs 3 | nudge": [
+    "{batter} nudges it into a huge gap near {zone}, and they run and run.",
+    "Nobody home at {zone}! {batter} nudges it into the open, and they keep on running.",
+    "Only a nudge, but {batter} never stops running. Superb hustle."
+  ],
+  "runs 3 | push": [
+    "{batter} pushes it past {zone}, it slows up on the grass, and they keep on running.",
+    "What running! A simple push from {batter} beats {zone}, and they charge up and down.",
+    "{batter} pushes, calls loudly, and never looks back. They run hard all the way."
+  ],
+  "runs 3 | steer": [
+    "{batter} steers it fine past {zone}, and they keep running until it comes in.",
+    "So well placed! {batter} steers it past {zone}, and they run hard again and again.",
+    "{batter} steers it into the open spaces near {zone}, and the legs do the rest."
+  ],
+  "runs 4": [
+    "Four! {batter} finds the gap, and nobody can stop it.",
+    "That is a cracking shot from {batter}, and it runs away for four."
+  ],
+  "runs 4 | cover drive": [
+    "Oh, that is gorgeous! {batter} leans into the cover drive, and it speeds away for four.",
+    "Straight off the coaching manual! {batter} plays the cover drive, and nobody moves. Four!",
+    "{batter} times the cover drive to perfection. {bowler} just stands and admires it. Four!"
+  ],
+  "runs 4 | cut": [
+    "Too much width from {bowler}, and {batter} cuts it past {zone} for four!",
+    "Slapped away! {batter} cuts hard through {zone}, and it beats everybody to the rope.",
+    "{batter} stands tall and cuts it past {zone}. That is four the moment it leaves the bat."
+  ],
+  "runs 4 | flick": [
+    "{batter} flicks it away and it races towards {zone} for four.",
+    "Four! {batter} works the ball past {zone} with a lovely flick."
+  ],
+  "runs 4 | glance": [
+    "Four! {batter} glances it away towards {zone}.",
+    "Nice glance from {batter}, it rolls to {zone} for four.",
+    "Four runs from {batter}, the glance finds {zone}."
+  ],
+  "runs 4 | late cut": [
+    "Oh, that is cute! {batter} plays the late cut past {zone}, and it runs away for four.",
+    "{batter} waits until the last moment, and the late cut slides past {zone} for four.",
+    "Touch of class from {batter}! A late cut, down past {zone}, and it is four."
+  ],
+  "runs 4 | pull": [
+    "{batter} rocks back and pulls {bowler} past {zone} for four. Dismissive!",
+    "Bang! {batter} pulls it through {zone}, and it is four before anyone can move.",
+    "That sat up nicely, and {batter} pulls it hard past {zone} to the boundary."
+  ],
+  "runs 4 | straight drive": [
+    "{batter} meets the ball early with a straight drive, four runs.",
+    "Right back past {bowler}! {batter} hits a straight drive for four, and what a sound off the bat.",
+    "Shot of the day! {batter} shows the full face, and the straight drive races away for four.",
+    "No need to run for that. {batter} drives it dead straight, and it is four."
+  ],
+  "runs 4 | sweep": [
+    "{batter} gets low and sweeps it hard past {zone}. Four, and {bowler} shakes the head.",
+    "Down on the knee, and away it goes! {batter} sweeps past {zone} for four.",
+    "{batter} picks the gap at {zone} perfectly with the sweep, and it is four."
+  ],
+  "runs 6": [
+    "Oh, that is massive! {batter} hits {bowler} for six.",
+    "Six! {batter} gets all of it, and it just keeps going."
+  ],
+  "runs 6 | hook": [
+    "Oh, that is huge! {batter} hooks it over {zone} for six.",
+    "{batter} swivels and hooks {bowler} way over {zone}. Six!",
+    "Six! {batter} times the hook perfectly over {zone}.",
+    "The hook by {batter} flies past {zone}, clearing the rope for a spectacular six.",
+    "A soaring hook from {batter} sails over {zone} and lands as a six for the fans.",
+    "With a full swing, {batter} hooks it high over {zone}, sending a six soaring."
+  ],
+  "runs 6 | lofted drive": [
+    "Up, up and away! {batter} plays the lofted drive over {zone} for six.",
+    "{batter} dances down and lofts {bowler} clean over {zone}. That is six, and what a strike!",
+    "Look at that go! {batter} lifts the drive high over {zone}, and it is six."
+  ],
+  "runs 6 | pull": [
+    "Massive pull from {batter} over {zone} for six.",
+    "{batter} swivels and pulls it over {zone} for six.",
+    "Six! {batter} launches it over {zone} with the pull."
+  ],
+  "runs 6 | slog sweep": [
+    "{batter} plants the knee and slog sweeps it miles over {zone}. Six!",
+    "That is up into the sky! A slog sweep from {batter}, and it clears {zone} for six.",
+    "{bowler} is taken apart! {batter} unleashes the slog sweep, way over {zone} for six."
+  ],
+  "stumped": [
+    "Stumped! {fielder} is far too quick for {batter}.",
+    "{batter} is stumped, and {fielder} never looked in doubt."
+  ],
+  "stumped | missed drive": [
+    "{batter} is lured down the pitch, misses the drive, and {fielder} does the rest. Stumped!",
+    "Lightning hands from {fielder}! {batter} drives, misses, and is stumped by a distance.",
+    "Beaten in the flight, and stumped! {bowler} smiles, and {fielder} has the bails off in a blink."
+  ],
+  "wide 1": [
+    "{bowler} loses the line, and the umpire calls it wide.",
+    "Too far across from {bowler}. That is a wide."
+  ],
+  "wide 1 | leave": [
+    "{bowler} sprays it down the side, {batter} lets it go, and the umpire signals wide.",
+    "Too far across from {bowler}, and {batter} watches it pass by. Wide.",
+    "{batter} does not bother with that. Wide called, and {bowler} has to do it again."
+  ],
+  "wide 2": [
+    "Wide from {bowler}, and they run as well.",
+    "{bowler} bowls a wide, it gets away from the keeper, and they cross."
+  ],
+  "wide 2 | leave": [
+    "Wide from {bowler}, the keeper cannot stop it cleanly, and they scamper through too.",
+    "{bowler} gets it badly wrong! A wide, a fumble by the keeper, and {batter} runs as well.",
+    "Untidy! {bowler} bowls it wide, it squirts away from the keeper, and they cross."
+  ],
+  "wide 5": [
+    "Wide from {bowler}, and it runs all the way to the boundary!",
+    "Oh dear, {bowler}! A wide, and nobody can stop it before the rope."
+  ],
+  "wide 5 | leave": [
+    "Wide from {bowler} slips past the keeper and rolls all the way to the boundary.",
+    "The umpire calls a wide as {bowler} loses the line, the ball racing to the rope.",
+    "Wide warning on {bowler} as the ball drifts beyond the keeper and reaches the fence."
+  ]
+}
