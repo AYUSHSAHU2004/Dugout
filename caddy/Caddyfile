@@ -1,0 +1,15 @@
+# Caddy gets the HTTPS certificate for DOMAIN by itself, renews it, and sends http:// to https://.
+{$DOMAIN} {
+	encode
+
+	# WebSockets work without any setting. Caddy has no idle limit for an open one, so a quiet /ws stays
+	# open as long as both sides want it. The app sends pings and closes the dead ones after 60 seconds.
+	reverse_proxy app:8080 {
+		# The address of the connection itself. This replaces any X-Real-IP that the caller sent, so nobody
+		# can make up an IP to get around the login limit or the question limit.
+		header_up X-Real-IP {remote_host}
+
+		# While the app restarts during a deploy, requests wait for it instead of failing at once.
+		lb_try_duration 30s
+	}
+}

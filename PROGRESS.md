@@ -1,46 +1,32 @@
 # PROGRESS
 
-Status: Phase 11 (Ask the match) is done. Phase 6 is paused before the deploy (see below).
+Status: Phase 6 (deploy) is in progress on our own server. It replaces the Render plan completely.
 Deadline: 27 Dec, 11:59 PM IST.
 
-## OPEN: the deploy is still pending
+## OPEN: Phase 6
 
-Phase 6 is paused since 26 Dec, because no payment card is at hand. Steps 1 (local limit test) and 2 (render.yaml and DEPLOY.md) are done and pushed. Nothing was created on Render.
+Done: docker-compose.prod.yml, Caddyfile, the scripts, the image build in GitHub Actions, and the new rule for the fan's IP. All of it was tried on this laptop.
 
-**Still to do in Phase 6**
+Still to do: push, set up the server, deploy, and all checks on the live link.
 
-- Step 3: create the Blueprint in the dashboard, as described in DEPLOY.md under "First deploy".
-- Step 4: the checks on the live link, listed below.
-- Then write the EXPLAIN section for Phase 6.
-
-**Rules until the deploy**
-
-- Work goes on against the local docker compose stack.
-- At the end of every phase, also run the app with `--memory=512m --cpus=0.5` and the 50-client load test. Targets: under 420 MB, no ball slower than 500 ms, no gap over 3 seconds.
-- At the end of every phase, remind me that the deploy is still pending.
-- Skip every check on the live link, and add it to this list.
-
-**To check on the live link after the deploy**
+**To check on the live link**
 
 - [ ] /api/health is exactly {"status":"ok"}
 - [ ] Signup and login work. Simulate gives a fan 403, and 401 without a token.
-- [ ] The login limit cannot be avoided with made-up IP headers
+- [ ] The login limit and the question limit cannot be avoided with made-up IP headers
 - [ ] 5 minutes of demo with no gap over 3 seconds
 - [ ] 50-client load test for 60 seconds, with the reconnect replay
-- [ ] After a restart, seq continues with no repeat
+- [ ] After a reboot everything comes back by itself, and seq continues with no repeat
 - [ ] How long a deploy pauses demo (write it in DEPLOY.md)
-- [ ] Memory use from Render's metrics
-- [ ] Live URL and expiry date of the database are in DEPLOY.md
+- [ ] Memory and CPU use
+- [ ] PostgreSQL and Redis cannot be reached from the internet
 - [ ] The UI on a real phone: feed, login, and 20 seconds in flight mode
 - [ ] Predict an over, see the points, and see the leaderboard change in a second browser
-- [ ] `node predictions.js <live url>` next to loadtest.js: no gap over 3 seconds. It creates 50 accounts on the live site.
-- [ ] Chat between two users in two browsers. An abusive message gets 422, and the 6th message in 10 seconds gets 429 with a countdown.
-- [ ] Render's log shows "LLM MODERATION: ok" after a message, and the time from Singapore to Groq (write it in DEPLOY.md)
-- [ ] `node chat.js <live url>` next to loadtest.js: no gap over 3 seconds. It creates 20 accounts, writes in the public chat, and uses up the AI budget of that day.
-- [ ] Watch the feed until a wicket or a six: a live line replaces the bank line, and Render's log shows "LLM COMMENTARY: ok"
-- [ ] Ask "How is <a player> doing?" and "who will win": an answer and a refusal, and Render's log shows "LLM ASK: ok"
-- [ ] The 11th question within a minute gets 429, also with a made-up CF-Connecting-IP or X-Forwarded-For header
-- [ ] `node ask.js <live url>` next to loadtest.js: no gap over 3 seconds. It creates 20 accounts and uses up the AI budget for questions of that day.
+- [ ] predictions.js, chat.js and ask.js next to loadtest.js: no gap over 3 seconds
+- [ ] Chat between two users. An abusive message gets 422, and the 6th message in 10 seconds gets 429.
+- [ ] The log shows "LLM MODERATION: ok", "LLM COMMENTARY: ok" and "LLM ASK: ok", and the time from Mumbai to Groq
+- [ ] A live line replaces the bank line after a wicket or a six
+- [ ] Ask "How is <a player> doing?" and "who will win": an answer and a refusal
 
 ## Phases
 
@@ -51,7 +37,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 3. Score engine
 - [x] 4. Simulator + storage + REST
 - [x] 5. WebSocket hub
-- [ ] 6. Deploy (Render): paused, steps 3 and 4 pending
+- [ ] 6. Deploy (own server on AWS EC2): in progress
 - [x] 7. Live UI
 - [x] 8. Predictions
 - [x] 9. LLM client + chat
@@ -95,7 +81,7 @@ Full wording is in CLAUDE.md.
 - AI: any OpenAI-compatible provider, with separate settings for commentary, ask and moderation. The app runs without keys.
 - AI limits: a pre-generated AI commentary bank, plus live LLM calls within a budget (Phase 10).
 - SIM_INTERVAL_MS=2500. The brief requires at least one ball every 3 seconds, so demo never pauses between loops.
-- Hosting: Render in Singapore, instead of EC2. App on Starter (512 MB, 0.5 CPU), PostgreSQL on the free plan, Redis on free Key Value. Nothing else that costs money. The 30-day expiry of the database is accepted.
+- Hosting: one server of our own on AWS EC2 in Mumbai (2 CPUs, 2 GB), with Docker Compose. It replaces the Render plan of 26 Dec.
 
 ## Closed questions
 
@@ -163,7 +149,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Phase 6 decisions
 
-Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 CPU and 256 MB like Render's free plan, holding more than 3000 balls. 50 clients for 3 minutes. Meanwhile 50 users signed up and logged in at the same moment, and later 50 more over one minute.
+Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 CPU and 256 MB, holding more than 3000 balls. 50 clients for 3 minutes. Meanwhile 50 users signed up and logged in at the same moment, and later 50 more over one minute.
 
 | | Target | Before | After |
 |---|---|---|---|
@@ -181,14 +167,14 @@ Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 C
 - The database pool stays at 10 connections. The database was not the limit: with an unlimited database the gap was the same.
 - tools/loadtest has a new script, logins.js. loadtest.js now also fails if a client waits more than 3 seconds between two live balls.
 
-Step 2: render.yaml, DEPLOY.md and the settings for Render.
+Step 2: the move from Render to our own server. render.yaml and the settings for Render are gone.
 
-- The database address: Render gives the host, port and name separately too, so application.yml puts the JDBC address together from them. No code has to take a URL apart. DB_URL still works and wins if it is set.
-- The fan's real IP comes from the header CF-Connecting-IP. Render's docs do not say how the IP arrives, so this was checked: all sites on onrender.com are behind Cloudflare, and a request that brings its own CF-Connecting-IP is refused with 403 before it reaches any app. X-Forwarded-For is not used, because it keeps what the caller wrote. Step 4 checks this again on the live site.
-- onrender.com has no IPv6 addresses. With IPv6, one person could use a new IP for every login.
-- The database and Redis accept no connections from the internet. For a backup, the own IP is added in the dashboard for a few minutes.
-- Admin email and password are typed into the dashboard while the Blueprint is created, so the first deploy is done there by hand.
-- render.yaml was checked against Render's official schema. The backup and restore commands in DEPLOY.md were run locally, and the match continued after the restored ball.
+- The fan's real IP comes from X-Real-IP. Caddy writes the address of the connection there and replaces what the caller sent. Before, the app trusted CF-Connecting-IP, which only Cloudflare can protect. Here anyone could have faked it. Checked with the real Caddyfile on this laptop: a new made-up IP in X-Real-IP, X-Forwarded-For, CF-Connecting-IP and Forwarded on every try still gives 429 on the 11th login and the 11th question.
+- The app stays at 512 MB, because that is what all load tests of the earlier phases used, and it leaves room for a second instance.
+- Docker comes from Docker's own package list. Ubuntu updates its own Docker package by itself, and that would restart all containers at a random moment.
+- The image is built in GitHub Actions without extra actions, only docker build and docker push. It is pushed only from main and only after all tests.
+- Without a database password, JWT secret, admin login or domain, Compose refuses to start. Without an AI key it starts, because the app has fallbacks.
+- While the app restarts, Caddy holds new requests for up to 30 seconds instead of failing them at once.
 
 ## Phase 7 decisions
 
@@ -359,7 +345,6 @@ Checked in the browser at 360 px: the line of a ball is swapped without a reload
 - At most 2 questions read the database at the same time, like the chat.
 - The 5 suggestions in the UI are all understood by the router, so they never use the AI budget.
 - The UI keeps the questions of a browser tab in sessionStorage, so they are still there after a reload or a login.
-- render.yaml did not change. It has had the LLM_ASK_* settings since Phase 9.
 
 **Real questions to Groq** (openai/gpt-oss-120b), 10 calls through the app, 0.5 to 1.3 seconds each:
 
@@ -411,7 +396,7 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 - Phase 9: the fallback refuses messages in alphabets other than Latin and Hindi's Devanagari, because its lists do not cover them.
 - Phase 9: the first message after a start can take longer than 1200 ms at Groq. The fallback judges it then.
 - Phase 9: names chosen at signup are not moderated, and they are shown in the chat.
-- Phase 9: chat messages are never deleted. The free database has 1 GB, which is enough for the 30 days it lives.
+- Phase 9: chat messages are never deleted. The disk has 20 GB, so this is no problem for a long time.
 - Phase 9: a fan whose connection is very slow can miss chat messages, because the queue holds 100 and drops the oldest. The next reconnect loads the last 50 again.
 - Phase 9: after Redis goes down, the first message waits up to 2 seconds.
 - Phase 9: each app instance has its own pause after AI failures. With two instances, both must notice the problem.
@@ -434,7 +419,6 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 - When 50 people sign up in the same second, the last one waits about 24 seconds. The match is not affected. Spread over a minute, each signup or login takes about 0.4 seconds.
 - Anyone who sends very many logins with different emails makes all other logins wait, because the limit counts per IP and email pair.
 - After a crash the app needs about a minute to start on 0.5 CPU, and no balls are bowled in that time.
-- The local limit test ran on this laptop. Render's CPU may be slower, so step 4 repeats it on the live server.
 
 - Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
 - The WebSocket replays at most the newest 3000 balls (the ring). GET /balls can return a few more, because the database is cleaned up only once an hour and sandbox is never cleaned up.
@@ -442,11 +426,10 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 - Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
 - While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
 - From Windows, the load script measures a moving clock offset (316 ms at the start, 136 ms at the end of one run), because of Docker's clock on this laptop. The order checks are still right, but the delays are only reliable when the script also runs in Docker, or against the live server.
-- The load script corrects for the web server's clock. In Phase 6, if the database runs on another machine with a different clock, the delays are off by that difference.
+- The load script corrects for the web server's clock. If the database ever runs on another machine with a different clock, the delays are off by that difference.
 - A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
 - On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
-- Phase 6, Render: a free database expires 30 days after it is created.
 - Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
 - If ADMIN_EMAIL is changed, the old admin account stays an admin.
@@ -456,7 +439,7 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 
 ## Next
 
-- Phase 6, steps 3 and 4, as soon as a payment card is at hand. This is the top open item.
+- Phase 6: deploy and check the live link.
 - Phase 12 (polish), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1

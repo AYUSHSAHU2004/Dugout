@@ -73,10 +73,10 @@ class LoginTest extends IntegrationTest {
     }
 
     @Test
-    void limitCountsTheIpFromTheProxyAndIgnoresXForwardedFor() {
+    void limitCountsTheIpFromCaddyAndIgnoresOtherIpHeaders() {
         signup("proxied@example.com");
         for (int i = 0; i < 10; i++) {
-            // A new made-up X-Forwarded-For each time must not start a new count.
+            // New made-up values in the other IP headers must not start a new count.
             loginThroughProxy("203.0.113.7", "198.51.100." + i, "wrong-password").expectStatus().isUnauthorized();
         }
 
@@ -94,11 +94,12 @@ class LoginTest extends IntegrationTest {
         }
     }
 
-    /** The test runs on this computer, which counts as a proxy, so Tomcat reads CF-Connecting-IP. */
-    private RestTestClient.ResponseSpec loginThroughProxy(String realIp, String forwardedFor, String password) {
+    /** The test runs on this computer, which counts as a proxy, so Tomcat reads X-Real-IP. */
+    private RestTestClient.ResponseSpec loginThroughProxy(String realIp, String madeUpIp, String password) {
         return http.post().uri("/api/auth/login")
-                .header("CF-Connecting-IP", realIp)
-                .header("X-Forwarded-For", forwardedFor)
+                .header("X-Real-IP", realIp)
+                .header("X-Forwarded-For", madeUpIp)
+                .header("CF-Connecting-IP", madeUpIp)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", "proxied@example.com", "password", password))
                 .exchange();

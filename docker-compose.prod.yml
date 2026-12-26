@@ -1,0 +1,103 @@
+# The live server. See DEPLOY.md. Start it with scripts/deploy.sh.
+# All secrets come from .env on the server. ":?" means: refuse to start if the value is missing or empty.
+name: dugout
+
+# Docker's log files are never deleted by default. This keeps at most 30 MB for each container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  # The only container that can be reached from the internet.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?is missing in .env}
+    volumes:
+      # The folder and not the file: a mounted file keeps its old content when it is replaced.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data # The certificate. Let's Encrypt gives out only a few per week.
+    mem_limit: 128m
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  app:
+    image: ghcr.io/ayushsahu2004/dugout:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    # Hands over all LLM_* settings. The values under "environment" win over the ones in the file.
+    env_file: .env
+    environment:
+      PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
+      DB_USER: krikbuzz
+      DB_PASSWORD: ${DB_PASSWORD:?is missing in .env}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?is missing in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?is missing in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?is missing in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # The app needs up to 8 seconds to finish its requests and give up the simulator lease.
+    stop_grace_period: 20s
+    mem_limit: 512m
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 90s
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: krikbuzz
+      POSTGRES_USER: krikbuzz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?is missing in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    stop_grace_period: 30s
+    mem_limit: 384m
+    logging: *logging
+    healthcheck:
+      # -h makes this wait for the real server, not the temporary one used during first setup.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # When it is full, drop the oldest keys instead of failing.
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    volumes:
+      # Nothing permanent lives here. It only keeps today's AI budget and the limits over a restart.
+      - redis-data:/data
+    mem_limit: 128m
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  caddy-data:
+  postgres-data:
+  redis-data:

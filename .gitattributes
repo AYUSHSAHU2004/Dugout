@@ -1,0 +1,3 @@
+# These run on Linux, which does not understand Windows line ends.
+*.sh text eol=lf
+Caddyfile text eol=lf

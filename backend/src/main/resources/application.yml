@@ -12,8 +12,7 @@ spring:
       pool:
         size: 4
   datasource:
-    # Render gives the parts of the address, so without DB_URL it is put together from them.
-    url: ${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}}
+    url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
   jpa:
@@ -37,11 +36,10 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
-  # On Render every request comes through its proxies, which run on Cloudflare. CF-Connecting-IP holds the
-  # fan's real IP. Cloudflare sets it and refuses requests that bring their own. X-Forwarded-For is not
-  # safe here, because it keeps whatever the caller wrote. Tomcat only reads the header if the request
-  # comes from a private address, such as a proxy.
+  # On the server every request comes through Caddy. It puts the fan's real IP into X-Real-IP and overwrites
+  # whatever the fan sent there (see Caddyfile). No other header is used for the IP. Tomcat only reads it if
+  # the request comes from a private address, and there only Caddy can reach the app's port.
   forward-headers-strategy: native
   tomcat:
     remoteip:
-      remote-ip-header: CF-Connecting-IP
+      remote-ip-header: X-Real-IP

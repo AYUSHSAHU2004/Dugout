@@ -22,15 +22,15 @@ Solo build with a hard deadline. Read BRIEF.md and PROGRESS.md before starting a
 - frontend/: React, Vite, TypeScript, Tailwind, native browser WebSocket.
 - The Spring Boot jar serves the built frontend, so UI, /api and /ws share one origin.
 
-## HOSTING (Render, Singapore)
+## HOSTING (own server, AWS EC2 in Mumbai)
 
-- App: one Docker web service, Starter plan (512 MB, 0.5 CPU).
-- PostgreSQL: free plan. It expires 30 days after creation. This is accepted, and the date goes in DEPLOY.md.
-- Redis: free Key Value. It may lose its data at any restart, so nothing permanent may live only there.
-- Nothing else that costs money.
-- Auto-deploy is off.
-- Never delete, suspend or change the plan of any Render resource without asking me. Don't touch other projects in the workspace.
-- Never print secrets. ADMIN_EMAIL and ADMIN_PASSWORD are typed into the Render dashboard by me.
+- One server: ubuntu@52.66.78.63, Ubuntu 24.04, 2 CPUs, 2 GB RAM, 20 GB disk. Domain: dugout-cricket.duckdns.org.
+- docker-compose.prod.yml runs caddy, app, postgres and redis. Only Caddy opens ports (80 and 443).
+- GitHub Actions builds the image and pushes it to GHCR. The server only pulls, with scripts/deploy.sh.
+- Redis is only a cache and a counter. Nothing permanent may live only there.
+- The fan's IP comes only from X-Real-IP, which Caddy sets and overwrites. Never trust another IP header.
+- Never delete a volume, a database or a backup without asking me. Work only on this server.
+- Never print, log or commit a secret. They are in .env on the server (chmod 600), made by scripts/make-env.sh.
 
 ## FROZEN CONTRACT
 

@@ -4,7 +4,7 @@ A live cricket match centre: scoreboard, ball-by-ball feed, predictions with a l
 
 - [BRIEF.md](BRIEF.md): the task
 - [PROGRESS.md](PROGRESS.md): what is done, all decisions, known issues, and an explanation of every phase
-- [DEPLOY.md](DEPLOY.md): hosting on Render
+- [DEPLOY.md](DEPLOY.md): hosting on our own server
 
 ## Run it
 

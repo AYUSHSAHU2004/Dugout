@@ -194,6 +194,17 @@ class AskGuardTest extends AskTest {
     }
 
     @Test
+    void madeUpIpHeadersDoNotAvoidTheLimit() {
+        String ip = newIp();
+        for (int i = 0; i < 11; i++) {
+            http.post().uri("/api/matches/sandbox/ask").header("X-Real-IP", ip)
+                    .header("CF-Connecting-IP", newIp()).header("X-Forwarded-For", newIp())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("question", "score")).exchange().expectStatus().isEqualTo(i < 10 ? 200 : 429);
+        }
+    }
+
+    @Test
     void the11thQuestionInAMinuteIs429() {
         String ip = newIp();
         for (int i = 0; i < 10; i++) {
@@ -208,7 +219,7 @@ class AskGuardTest extends AskTest {
         send(SANDBOX, "score", newIp()).expectStatus().isOk();
         String token = signup("ask-" + UUID.randomUUID() + "@example.com").token();
         for (int i = 0; i < 11; i++) {
-            http.post().uri("/api/matches/sandbox/ask").header("CF-Connecting-IP", i % 2 == 0 ? ip : newIp())
+            http.post().uri("/api/matches/sandbox/ask").header("X-Real-IP", i % 2 == 0 ? ip : newIp())
                     .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("question", "score")).exchange().expectStatus().isEqualTo(i < 10 ? 200 : 429);
         }

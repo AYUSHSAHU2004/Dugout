@@ -105,7 +105,7 @@ abstract class AskTest extends SandboxTest {
     }
 
     RestTestClient.ResponseSpec send(String matchId, Object question, String ip) {
-        return http.post().uri("/api/matches/" + matchId + "/ask").header("CF-Connecting-IP", ip)
+        return http.post().uri("/api/matches/" + matchId + "/ask").header("X-Real-IP", ip)
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("question", question)).exchange();
     }
 

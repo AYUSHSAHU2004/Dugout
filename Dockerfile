@@ -23,7 +23,7 @@ USER app
 WORKDIR /app
 COPY --from=backend /app/target/krikbuzz-live.jar app.jar
 EXPOSE 8080
-# For a small server (512 MB, half a CPU):
+# The container gets 512 MB (see docker-compose.prod.yml):
 # - The heap gets at most half of the memory. Java needs the rest for classes, threads and buffers.
 # - Only the quick compiler (C1). The second one costs a lot of CPU at startup and gains little here.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:TieredStopAtLevel=1"
