@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 5 finished. Phase 6 not started.
+Status: Phase 6 in progress. Step 1 (local limit test) is done. Step 2 (render.yaml and DEPLOY.md) waits for a yes.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## Phases
@@ -12,7 +12,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 3. Score engine
 - [x] 4. Simulator + storage + REST
 - [x] 5. WebSocket hub
-- [ ] 6. Deploy
+- [ ] 6. Deploy (Render)
 - [ ] 7. Live UI
 - [ ] 8. Predictions
 - [ ] 9. LLM client + chat
@@ -51,6 +51,7 @@ Full wording is in CLAUDE.md.
 - AI: any OpenAI-compatible provider, with separate settings for commentary, ask and moderation. The app runs without keys.
 - AI limits: a pre-generated AI commentary bank, plus live LLM calls within a budget (Phase 10).
 - SIM_INTERVAL_MS=2500. The brief requires at least one ball every 3 seconds, so demo never pauses between loops.
+- Hosting: Render in Singapore, instead of EC2. App on Starter (512 MB, 0.5 CPU), PostgreSQL on the free plan, Redis on free Key Value. Nothing else that costs money. The 30-day expiry of the database is accepted.
 
 ## Closed questions
 
@@ -116,7 +117,32 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - Also checked by hand: Redis stopped for 20 seconds during the match (no ball lost, still about 2.6 seconds between balls), app started with Redis down, a client that never answers pings (dropped after 62 seconds), and since=0 after old balls were deleted (reset, then the rest).
 - The load script watches for `seconds`, then 15 seconds offline, then 10 seconds after the reconnect. Balls from before a reconnect do not count in the delay numbers.
 
+## Phase 6 decisions
+
+Step 1: the app in Docker with 512 MB and 0.5 CPU, next to a database with 0.1 CPU and 256 MB like Render's free plan, holding more than 3000 balls. 50 clients for 3 minutes. Meanwhile 50 users signed up and logged in at the same moment, and later 50 more over one minute.
+
+| | Target | Before | After |
+|---|---|---|---|
+| Startup | - | 69 s | 53 s |
+| Peak memory | under 420 MB | 305 MB | 293 MB |
+| Slowest ball | under 500 ms | 2905 ms | 193 ms |
+| Longest wait between balls | 3 s at most | 35.6 s | 2.7 s |
+| Restarts | 0 | 0 | 0 |
+
+"Before" is a shorter run (40 seconds, one burst of 50 users).
+
+- Requests and timers run on ordinary threads now, and only the live feed uses virtual threads. This replaces the Phase 1 choice. On half a CPU all virtual threads share one real thread, so 50 signups kept it busy and the next ball had to wait.
+- Passwords are hashed one at a time on a thread of their own (OwnThreadPasswordEncoder). Without it, the same 3-minute run had waits of up to 9.3 seconds between balls.
+- Java uses only its quick compiler (C1), and the heap gets at most half of the memory. Both are in the Dockerfile.
+- The database pool stays at 10 connections. The database was not the limit: with an unlimited database the gap was the same.
+- tools/loadtest has a new script, logins.js. loadtest.js now also fails if a client waits more than 3 seconds between two live balls.
+
 ## Known issues
+
+- When 50 people sign up in the same second, the last one waits about 24 seconds. The match is not affected. Spread over a minute, each signup or login takes about 0.4 seconds.
+- Anyone who sends very many logins with different emails makes all other logins wait, because the limit counts per IP and email pair.
+- After a crash the app needs about a minute to start on 0.5 CPU, and no balls are bowled in that time.
+- The local limit test ran on this laptop. Render's CPU may be slower, so step 4 repeats it on the live server.
 
 - Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
 - Phase 10: the ring keeps the ball as it was when it was bowled, with "commentary":null. When a line is saved, the ball in the ring must be replaced, or a replay over the WebSocket would not include it.
@@ -130,6 +156,8 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
 - On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
+- Phase 6, Render: a free database expires 30 days after it is created.
+- Phase 6, Render: the database address comes as postgresql://user:password@host/db, but DB_URL must be jdbc:postgresql://host:port/db with the user and password separate.
 - Phase 6: behind a hosting proxy, every fan would seem to have the proxy's IP, so the login limit would count per email only. The app must be told to trust the proxy's forwarded address.
 - Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
@@ -140,7 +168,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Next
 
-- Phase 6 (Deploy), when its prompt is pasted.
+- Phase 6, step 2: render.yaml and DEPLOY.md, after a yes.
 
 ## EXPLAIN: Phase 1
 
@@ -157,7 +185,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 **Questions an interviewer may ask.**
 
 1. *Why does an unknown /api path not return index.html?* A client expecting JSON would get a 200 with HTML and fail in a confusing way. A JSON 404 says what is wrong.
-2. *What do virtual threads give you here?* Each request gets a cheap thread that does not hold an operating system thread while it waits for the database. Many slow requests can wait at once. The database connection pool is still a limit.
+2. *Where do you use virtual threads, and where not?* Each connected fan has one, because it mostly waits and is cheap. Requests use ordinary threads. On half a CPU all virtual threads share one real thread, and a burst of signups made the balls late (measured in Phase 6).
 3. *Why is the primary key of balls (match_id, seq)?* The database itself then refuses two balls with the same number in a match. The same index also makes "all balls after seq N, in order" fast, which is what a reconnecting fan needs.
 
 ## EXPLAIN: Phase 2

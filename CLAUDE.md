@@ -22,6 +22,16 @@ Solo build with a hard deadline. Read BRIEF.md and PROGRESS.md before starting a
 - frontend/: React, Vite, TypeScript, Tailwind, native browser WebSocket.
 - The Spring Boot jar serves the built frontend, so UI, /api and /ws share one origin.
 
+## HOSTING (Render, Singapore)
+
+- App: one Docker web service, Starter plan (512 MB, 0.5 CPU).
+- PostgreSQL: free plan. It expires 30 days after creation. This is accepted, and the date goes in DEPLOY.md.
+- Redis: free Key Value. It may lose its data at any restart, so nothing permanent may live only there.
+- Nothing else that costs money.
+- Auto-deploy is off.
+- Never delete, suspend or change the plan of any Render resource without asking me. Don't touch other projects in the workspace.
+- Never print secrets. ADMIN_EMAIL and ADMIN_PASSWORD are typed into the Render dashboard by me.
+
 ## FROZEN CONTRACT
 
 External tests use it. Never rename a path, field or status code.

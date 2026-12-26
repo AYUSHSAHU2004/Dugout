@@ -8,12 +8,14 @@
 // 2. Then 10 random clients lose their connection for 15 seconds. After they reconnect with
 //    since=<last seq> they must get every ball they missed, before any live ball.
 // 3. No live ball may take longer than 1000 ms from its ts to its arrival here.
+// 4. No client may wait longer than 3000 ms between two live balls. So use it on demo, not on sandbox.
 //
 // The exit code is 1 if anything fails.
 
 import WebSocket from 'ws'
 
 const MAX_DELAY_MS = 1000
+const MAX_GAP_MS = 3000
 const OFFLINE_CLIENTS = 10
 const OFFLINE_SECONDS = 15
 const WATCH_AFTER_RECONNECT_SECONDS = 10
@@ -30,6 +32,7 @@ const clients = Array.from({ length: clientCount }, (_, i) => ({ id: i + 1 }))
 const failures = []
 const delays = []
 let clockOffset = 0 // server clock minus our clock, in ms
+let largestGap = 0 // longest wait of any client between two live balls, in ms
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -70,6 +73,7 @@ function connect(client, since) {
     client.latestAtConnect = null
     client.missedBalls = 0
     client.lastSeq = since
+    client.lastLiveAt = null
 
     socket.on('message', (data) => {
       const now = Date.now()
@@ -103,6 +107,10 @@ function onBall(client, ball, now) {
     client.missedBalls++ // From before this connection, so its delay means nothing.
   } else {
     delays.push(now + clockOffset - Date.parse(ball.ts))
+    // performance.now() never jumps, unlike the normal clock.
+    const liveAt = performance.now()
+    if (client.lastLiveAt !== null) largestGap = Math.max(largestGap, liveAt - client.lastLiveAt)
+    client.lastLiveAt = liveAt
   }
 }
 
@@ -183,6 +191,8 @@ async function run() {
   const max = delays.at(-1)
   console.log(`Delay of ${delays.length} live balls: p50 ${percentile(delays, 50)} ms, p95 ${percentile(delays, 95)} ms, `
     + `max ${max} ms (lowest ${delays[0]} ms)`)
+  console.log(`Largest gap between two live balls, as seen by a client: ${Math.round(largestGap)} ms`)
+  if (largestGap > MAX_GAP_MS) fail(`a client waited ${Math.round(largestGap)} ms for a ball, more than ${MAX_GAP_MS} ms`)
   if (max > MAX_DELAY_MS) fail(`the slowest ball took ${max} ms, more than ${MAX_DELAY_MS} ms`)
 }
 

@@ -4,9 +4,13 @@ spring:
   config:
     # Local runs from backend/ read the .env file in the project root, if there is one.
     import: "optional:file:../.env[.properties]"
-  threads:
-    virtual:
-      enabled: true
+  # Requests and timers use ordinary threads. Only the live feed uses virtual threads (see LiveClient).
+  # On half a CPU, all virtual threads share one real thread. When requests were virtual too, 50 signups
+  # at once kept that thread busy and the next ball came seconds late.
+  task:
+    scheduling:
+      pool:
+        size: 4
   datasource:
     url: ${DB_URL}
     username: ${DB_USER}

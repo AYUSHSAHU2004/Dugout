@@ -24,7 +24,7 @@ services:
       - -c
       - |
         if [ -z "$$JWT_SECRET" ]; then export JWT_SECRET=$$(head -c 32 /dev/urandom | base64); fi
-        exec java -XX:MaxRAMPercentage=70 -jar app.jar
+        exec java -jar app.jar
     depends_on:
       postgres:
         condition: service_healthy

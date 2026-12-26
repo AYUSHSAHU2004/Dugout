@@ -23,4 +23,8 @@ USER app
 WORKDIR /app
 COPY --from=backend /app/target/krikbuzz-live.jar app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
+# For a small server (512 MB, half a CPU):
+# - The heap gets at most half of the memory. Java needs the rest for classes, threads and buffers.
+# - Only the quick compiler (C1). The second one costs a lot of CPU at startup and gains little here.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:TieredStopAtLevel=1"
+ENTRYPOINT ["java", "-jar", "app.jar"]
