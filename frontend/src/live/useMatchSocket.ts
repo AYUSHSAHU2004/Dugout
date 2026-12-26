@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
-import type { Ball, MatchDetails } from '../types'
+import type { Ball, LeaderboardRow, MatchDetails, OverResult } from '../types'
 
 export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 
@@ -23,6 +23,9 @@ export function useMatchSocket(matchId: string) {
   const [skipped, setSkipped] = useState(false) // The missed balls are no longer on the server.
   const [fans, setFans] = useState<number | null>(null)
   const [error, setError] = useState<ApiError | null>(null) // Why the first load failed.
+  const [connections, setConnections] = useState(0) // Goes up with every hello.
+  const [overResult, setOverResult] = useState<OverResult | null>(null) // The newest one.
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[] | null>(null) // The newest one.
   const lastSeq = useRef(0)
   const retryNow = useRef(() => {})
 
@@ -159,6 +162,12 @@ export function useMatchSocket(matchId: string) {
         case 'commentary':
           fillCommentary(new Map([[message.seq, message.text]]))
           break
+        case 'over_result':
+          setOverResult(message)
+          break
+        case 'leaderboard':
+          setLeaderboard(message.leaderboard)
+          break
         case 'presence':
           setFans(message.count)
           break
@@ -178,6 +187,7 @@ export function useMatchSocket(matchId: string) {
         return
       }
       setDetails(match)
+      setConnections((count) => count + 1)
       catchUpTo = latestSeq
       // If the last connection broke while catching up, keep counting.
       if (!catchingUp) missed = 0
@@ -297,5 +307,8 @@ export function useMatchSocket(matchId: string) {
     }
   }, [matchId])
 
-  return { balls, details, status, hasConnected, caughtUp, skipped, fans, error, retry: () => retryNow.current() }
+  return {
+    balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard,
+    retry: () => retryNow.current(),
+  }
 }

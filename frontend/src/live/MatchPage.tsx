@@ -5,12 +5,17 @@ import type { Session } from '../types'
 import BowlPanel from './BowlPanel'
 import ComingSoon from './ComingSoon'
 import Feed from './Feed'
+import Leaderboard from './Leaderboard'
+import PredictPanel from './PredictPanel'
 import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
+import { sameOver } from './ballText'
 import { useIsDesktop } from './useIsDesktop'
+import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
+import { usePredictions } from './usePredictions'
 import { useScorecard } from './useScorecard'
 
 const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask']
@@ -20,8 +25,11 @@ type Props = { matchId: string; session: Session | null; onExpired: () => void }
 export default function MatchPage({ matchId, session, onExpired }: Props) {
   const live = useMatchSocket(matchId)
   const scorecard = useScorecard(matchId, live.balls, live.details)
+  const picks = usePredictions(matchId, session?.token, live.connections, live.overResult, onExpired)
+  const leaderboard = useLeaderboard(matchId, session?.token, live.connections, live.leaderboard)
   const isDesktop = useIsDesktop()
-  const [chosenTab, setChosenTab] = useState<Tab>('Feed')
+  // The login page sends fans back here with #predict.
+  const [chosenTab, setChosenTab] = useState<Tab>(location.hash === '#predict' ? 'Predict' : 'Feed')
   const header = useHeaderHeight(live.details !== null)
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
@@ -57,11 +65,27 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     if (!isDesktop) window.scrollTo(0, 0)
   }
 
+  const next = scorecard.details.match.nextPrediction
   const feed = <Feed balls={live.balls} skipped={live.skipped} />
   const panels: Record<Tab, ReactNode> = {
     Feed: feed,
     Scorecard: <Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />,
-    Predict: <ComingSoon tab="Predict" />,
+    Predict: (
+      <>
+        <PredictPanel
+          matchId={matchId}
+          next={next}
+          // The first ball locks the over at once. The scorecard with the over after it is then already on its way.
+          nextHasStarted={live.balls.some((ball) => sameOver(ball, next))}
+          nextError={scorecard.error}
+          onRetryNext={scorecard.retry}
+          latest={live.balls.at(-1)}
+          loggedIn={session !== null}
+          picks={picks}
+        />
+        <Leaderboard board={leaderboard} userId={session?.user.id} mine={picks.mine} />
+      </>
+    ),
     Chat: <ComingSoon tab="Chat" />,
     Ask: <ComingSoon tab="Ask" />,
   }
@@ -75,6 +99,10 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
 
   return (
     <main>
+      {/* Outside the tabs, so that a screen reader hears about the points on every tab. */}
+      <p role="status" className="sr-only">
+        {picks.news}
+      </p>
       {/* On a very low screen, such as a phone held sideways, it would cover the feed, so it scrolls away. */}
       <div ref={header} className="floodlit top-0 z-20 border-b border-line [@media(min-height:500px)]:sticky">
         <Scoreboard balls={live.balls} details={scorecard.details} pill={pill} />

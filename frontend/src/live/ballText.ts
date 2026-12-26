@@ -1,4 +1,4 @@
-import type { Ball, Score } from '../types'
+import type { Ball, OverRef, Score } from '../types'
 
 export type Kind = 'wicket' | 'six' | 'four' | 'extra' | 'run' | 'dot'
 
@@ -80,6 +80,6 @@ export function requiredRate(score: Score): string | null {
   return ((runsNeeded * 6) / ballsLeft).toFixed(2)
 }
 
-export function sameOver(a: Ball, b: Ball): boolean {
+export function sameOver(a: OverRef, b: OverRef): boolean {
   return a.run === b.run && a.innings === b.innings && a.over === b.over
 }

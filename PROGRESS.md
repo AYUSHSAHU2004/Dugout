@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 7 (Live UI) is done. Phase 6 is paused before the deploy (see below).
+Status: Phase 8 (Predictions and leaderboard) is done. Phase 6 is paused before the deploy (see below).
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: the deploy is still pending
@@ -32,6 +32,8 @@ Phase 6 is paused since 26 Dec, because no payment card is at hand. Steps 1 (loc
 - [ ] Memory use from Render's metrics
 - [ ] Live URL and expiry date of the database are in DEPLOY.md
 - [ ] The UI on a real phone: feed, login, and 20 seconds in flight mode
+- [ ] Predict an over, see the points, and see the leaderboard change in a second browser
+- [ ] `node predictions.js <live url>` next to loadtest.js: no gap over 3 seconds. It creates 50 accounts on the live site.
 
 ## Phases
 
@@ -44,7 +46,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 5. WebSocket hub
 - [ ] 6. Deploy (Render): paused, steps 3 and 4 pending
 - [x] 7. Live UI
-- [ ] 8. Predictions
+- [x] 8. Predictions
 - [ ] 9. LLM client + chat
 - [ ] 10. AI commentary
 - [ ] 11. Ask the match
@@ -64,6 +66,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 4: ball generator, advanceBall, always-live demo match with a lease, hourly cleanup, matches, scorecard, balls and simulate endpoints; 102 backend tests in total
 - Phase 5: WebSocket hub at /ws with one loop for replay and live, Redis fan-out, 500 ms database safety net, presence, and tools/loadtest; 122 backend tests in total
 - Phase 7: the UI "Dugout" with live scoreboard, feed, scorecard, signup, login and an admin panel for sandbox; the useMatchSocket hook; 28 frontend tests, which also run in CI. The backend was not changed (125 tests).
+- Phase 8: predictions, scoring inside the ball's transaction, leaderboard, over_result and leaderboard broadcasts, and the Predict tab; tools/loadtest/predictions.js; 189 backend tests and 40 frontend tests in total
 
 ## Decisions
 
@@ -206,7 +209,55 @@ Checked in Chrome, with the app at 512 MB and 0.5 CPU:
 | Tap targets | all at least 44 px, except the link inside the "login has expired" sentence |
 | Load test, 50 clients | p50 10 ms, p95 16 ms, max 21 ms, longest wait between balls 2.5 s, peak memory 273 MB |
 
+## Phase 8 decisions
+
+- predictions got two new columns in V2: status (open, scored, void) and over_runs, so that an old pick can still show what its over brought after the balls are deleted.
+- nextPrediction now also has the run. The client only uses it to match a pick to its over, and never sends it.
+- "The match is in its last over" means that currentOver is 20 in innings 2. So between overs 19 and 20, innings 1 over 1 of the next run is already open.
+- Once innings 2 has begun, all overs of innings 1 are locked, also the ones that were never bowled.
+- innings, over and bucket must have the right JSON type. "3" and 3.7 are refused with 400 and not turned into 3.
+- An over that is locked and already predicted answers PREDICTION_LOCKED.
+- A fan is on the leaderboard after the first scored prediction. Before that, "me" is left out of the answer.
+- "Earliest first prediction" uses the time of the fan's first prediction in the match, taken from the database's clock.
+- GET /predictions/me returns the newest 20 predictions and the fan's totals. Broadcasts have no "me", so a fan outside the top 50 sees the points from these totals, and the rank only until the next broadcast.
+- The UI does not work out points. After an over_result it asks for its own predictions again, but only if one of them is still open.
+- The first ball of an over also loads the scorecard again, because that is where nextPrediction comes from.
+- over_result and leaderboard go through a second Redis channel, "messages". If Redis is down, they are sent to the fans on the same instance only.
+- One prediction is saved at a time per app instance. Without that the load test failed, see below.
+
+**The first load test failed.** App with 512 MB and 0.5 CPU, database with 0.1 CPU, 50 connected clients, and 50 users who predicted the same over at once, each of them twice.
+
+| | Limit | Before | After |
+|---|---|---|---|
+| Longest wait between balls | 3 s | 4.6 s | 2.8 s |
+| Slowest ball | 500 ms | 282 ms | 181 ms |
+| Users with exactly one prediction | 50 of 50 | 50 of 50 | 50 of 50 |
+| Slowest prediction request | - | 3.9 s | 3.7 s |
+| Peak memory | 420 MB | 290 MB | 293 MB |
+
+The reason: PostgreSQL lets new FOR SHARE readers in while advanceBall waits for FOR UPDATE. As long as predictions kept coming, the ball never got its turn. With one prediction at a time there is a free moment after each one.
+
+Other checks:
+
+| Check | Result |
+|---|---|
+| 1000 predictions on one over, 0.5 CPU, whole simulate request | 382 ms and 252 ms, against 20 to 165 ms for other balls |
+| The same on this laptop without limits, only advanceBall | 31 ms, against 9 ms |
+| First ball and prediction at the same moment, 100 times | no prediction saved for a started over; both orders happened |
+| The same test without FOR SHARE | fails in round 1, so the test does find the bug |
+| Scoring test without "status = 'open'" | fails, so scoring twice would be noticed |
+| Three overs of demo played in the browser at 360 px | 6, 9 and 6 runs in GET /balls; picks 6-10, 0-5 and 11+; +10, +3 and +3 = 16 on the leaderboard |
+| App restarted while the Predict tab was open | recovered by itself, one more leaderboard request, picks still there |
+| Horizontal scroll at 320 and 360 px, console errors | none |
+
 ## Known issues
+
+- Phase 8: predictions wait in line. On half a CPU about 25 a second are handled, so if thousands predict in the same second, the last ones wait long and may find the over locked. A faster database helps most.
+- Phase 8: with two app instances, each lets one prediction through at a time, so the ball can wait a little longer than with one.
+- Phase 8: the leaderboard adds up all predictions of the match after every over (37 ms with 1000 fans on half a CPU). Predictions are never deleted, so with very many it would need a table with running totals.
+- Phase 8: at the end of an over, every fan with an open pick asks for the result at the same moment.
+- Phase 8: the void state was checked with tests, but not seen in the browser.
+- When this laptop is short of memory, UI tests can hit their 5-second limit. Then run them one file at a time: npx vitest run --no-file-parallelism.
 
 - Phase 7: after a single, the scoreboard still names the batter who faced the last ball as striker, until the next ball. The ball JSON does not say who faces next, and the client does not work it out. After an over or a wicket it is right at once, because the scorecard is loaded again.
 - Phase 7: after a restart the page can take up to 12 seconds longer than the server to come back, because of the waiting time between two tries (8 seconds plus the random part).
@@ -227,7 +278,6 @@ Checked in Chrome, with the app at 512 MB and 0.5 CPU:
 
 - Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
 - While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
-- An over offered for prediction may never be bowled if the innings ends early. Phase 8 must decide what happens to those predictions.
 - From Windows, the load script measures a moving clock offset (316 ms at the start, 136 ms at the end of one run), because of Docker's clock on this laptop. The order checks are still right, but the delays are only reliable when the script also runs in Docker, or against the live server.
 - The load script corrects for the web server's clock. In Phase 6, if the database runs on another machine with a different clock, the delays are off by that difference.
 - A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
@@ -243,8 +293,8 @@ Checked in Chrome, with the app at 512 MB and 0.5 CPU:
 
 ## Next
 
-- Phase 8 (Predictions), when its prompt is pasted.
-- Phase 6, steps 3 and 4, as soon as a payment card is at hand.
+- Phase 6, steps 3 and 4, as soon as a payment card is at hand. This is the top open item.
+- Phase 9 (LLM client + chat), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -393,3 +443,48 @@ Checked in Chrome, with the app at 512 MB and 0.5 CPU:
 1. *How do you make sure that no ball is missing or shown twice?* One number decides everything: lastSeq. A ball is only added if it is exactly the next one. A lower one is a repeat, and a higher one means a gap, which is filled before anything else is added.
 2. *Why is lastSeq in a ref and not in state?* The socket's functions are created once and would keep seeing the old state value. A ref always gives the current value, and changing it does not draw the page again.
 3. *Why a random part in the waiting time?* When the server restarts, all fans lose the connection in the same moment. Without it they would all come back in the same moment too, again and again.
+
+## EXPLAIN: Phase 8
+
+**What was built.** Fans guess how many runs the next over brings. When the over ends they get points, and every open page shows the new leaderboard.
+
+**The classes.**
+
+- PredictionRules: which over is open, which run it belongs to, and which bucket a number of runs falls into. Plain Java without a database.
+- PredictionService: checks the request and saves the prediction.
+- OverScorer: called by MatchService for every ball. When the ball ends an over, it gives out the points.
+- PredictionStore: all SQL for predictions and the leaderboard.
+- OverResultPublisher: tells the fans after the commit.
+- In the UI: usePredictions and useLeaderboard hold the data, PredictPanel and Leaderboard draw it.
+
+**How the data flows.**
+
+1. The UI shows nextPrediction from the server and sends {innings, over, bucket}.
+2. The server opens a transaction and reads the match row with FOR SHARE. If the over has not started, it inserts the prediction. The unique constraint refuses a second one.
+3. MatchService bowls a ball. If the ball ends the over, OverScorer adds up the runs of the over and updates all its open predictions with one UPDATE, in the same transaction. If the innings ended, later overs become void.
+4. After the commit, OverResultPublisher sends over_result and then the leaderboard through Redis to all fans, on its own thread.
+5. The UI draws the new leaderboard. If the fan had an open pick, it asks GET /predictions/me for the result and reads it out to screen readers.
+
+**The race between a prediction and the first ball.** Both need the same match row. FOR SHARE and FOR UPDATE cannot be held at the same time, so one of them always waits.
+
+```
+The prediction is first                      The ball is first
+
+time  prediction          ball               time  prediction          ball
+ 1    FOR SHARE: ok                           1                        FOR UPDATE: ok
+ 2    over not started    FOR UPDATE: waits   2    FOR SHARE: waits    insert ball 1
+ 3    insert              waits               3    waits               COMMIT
+ 4    COMMIT              FOR UPDATE: ok      4    reads the new row
+ 5                        insert ball 1       5    over has started
+ 6                        COMMIT              6    409, nothing saved
+
+Saved before the over began.                 Locked. Nobody saw the ball and then picked.
+```
+
+Without the lock, the prediction could read "not started", then the ball could be saved, and then the prediction too. A fan could then pick after seeing the first ball.
+
+**Questions an interviewer may ask.**
+
+1. *How do you stop double predictions?* The table has a unique constraint on user, match, run, innings and over. We do not look first and insert afterwards, because two requests could both look before either inserts. Both simply insert, the database lets one through, and the other gets 409.
+2. *What if the app crashes while it gives out points?* The last ball of the over and its points are in one transaction, so either both are saved or neither. The update only touches rows with status "open", so nothing can be scored twice.
+3. *Why save predictions one at a time?* PostgreSQL lets new shared locks in while the ball waits for its own lock. In the load test a crowd of 50 made a ball come 4.6 seconds after the one before. One at a time leaves a free moment after each prediction. The database was the bottleneck anyway, so the predictions are not slower.

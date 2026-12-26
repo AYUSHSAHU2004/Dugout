@@ -73,12 +73,21 @@ class TestFan implements WebSocket.Listener {
         return message;
     }
 
-    /** The next message that is not presence, because presence can arrive at any time. */
+    /** The next ball, hello or test message. The other types can arrive at any time, so they are skipped. */
     JsonNode next() throws InterruptedException {
         JsonNode message;
         do {
             message = next(Duration.ofSeconds(10));
-        } while (type(message).equals("presence"));
+        } while (List.of("presence", "over_result", "leaderboard").contains(type(message)));
+        return message;
+    }
+
+    /** The next message of this type. All others are skipped. */
+    JsonNode nextOfType(String type) throws InterruptedException {
+        JsonNode message;
+        do {
+            message = next(Duration.ofSeconds(10));
+        } while (!type(message).equals(type));
         return message;
     }
 

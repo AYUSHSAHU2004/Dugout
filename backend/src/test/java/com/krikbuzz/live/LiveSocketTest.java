@@ -7,9 +7,11 @@ import com.krikbuzz.match.Ball;
 import com.krikbuzz.match.DeliveryGenerator;
 import com.krikbuzz.match.MatchService;
 import com.krikbuzz.match.MatchStore;
+import com.krikbuzz.prediction.OverScorer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -36,6 +38,9 @@ class LiveSocketTest extends IntegrationTest {
 
     @Autowired
     MatchFeeds feeds;
+
+    @Autowired
+    OverScorer overScorer;
 
     @Autowired
     TransactionTemplate transaction;
@@ -182,6 +187,37 @@ class LiveSocketTest extends IntegrationTest {
     }
 
     @Test
+    void afterAnOverEveryFanGetsItsResultAndTheLeaderboard() throws Exception {
+        TestFan fan = connect("");
+        long before = latestSeq();
+
+        JsonNode result = null;
+        while (result == null) {
+            // Bowl until an over ends. A new over then starts with ball 1.
+            advance(1);
+            Ball last = store.findBalls(SANDBOX, latestSeq() - 1, latestSeq()).getFirst();
+            if (last.ballInOver() == 1 && latestSeq() > before + 1) {
+                result = fan.nextOfType("over_result");
+                Ball previous = store.findBalls(SANDBOX, last.seq() - 2, last.seq() - 1).getFirst();
+                int runs = store.findBalls(SANDBOX, 0, last.seq()).stream()
+                        .filter(ball -> ball.run() == previous.run() && ball.innings() == previous.innings()
+                                && ball.over() == previous.over())
+                        .mapToInt(Ball::runs).sum();
+                String bucket = runs <= 5 ? "0-5" : runs <= 10 ? "6-10" : "11+";
+                assertThat(result).isEqualTo(json.readTree(json.writeValueAsString(Map.of(
+                        "type", "over_result", "matchId", SANDBOX, "run", previous.run(),
+                        "innings", previous.innings(), "over", previous.over(), "runs", runs, "bucket", bucket))));
+            }
+        }
+
+        JsonNode leaderboard = fan.nextOfType("leaderboard");
+        assertThat(leaderboard.propertyNames()).containsExactlyInAnyOrder("type", "matchId", "leaderboard");
+        assertThat(leaderboard.get("matchId").asString()).isEqualTo(SANDBOX);
+        assertThat(leaderboard.get("leaderboard").isArray()).isTrue();
+        fan.close();
+    }
+
+    @Test
     void presenceCountsTheFansOfThisMatch() throws Exception {
         TestFan one = connect("");
         TestFan two = connect("");
@@ -224,7 +260,7 @@ class LiveSocketTest extends IntegrationTest {
 
     /** Stores balls but publishes nothing, as if Redis were down. */
     private MatchService silentService() {
-        return new MatchService(store, new DeliveryGenerator(new Random()), transaction, event -> { });
+        return new MatchService(store, new DeliveryGenerator(new Random()), overScorer, transaction, event -> { });
     }
 
     private static List<Long> seqs(long from, long to) {

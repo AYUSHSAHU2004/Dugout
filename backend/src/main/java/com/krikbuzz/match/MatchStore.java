@@ -48,6 +48,14 @@ public class MatchStore {
         return one(jdbc.query(SELECT_MATCH + " WHERE id = ? FOR UPDATE", this::readMatch, matchId));
     }
 
+    /**
+     * Lets other predictions read the row at the same time, but advanceBall must wait until our transaction
+     * has ended. If advanceBall came first, this waits for it and then returns the row it has written.
+     */
+    public MatchRow findAndShare(String matchId) {
+        return one(jdbc.query(SELECT_MATCH + " WHERE id = ? FOR SHARE", this::readMatch, matchId));
+    }
+
     public void updateMatch(String matchId, long lastSeq, MatchState state) {
         jdbc.update("""
                 UPDATE matches SET last_seq = ?, run = ?, status = ?, state = ?::jsonb, version = version + 1

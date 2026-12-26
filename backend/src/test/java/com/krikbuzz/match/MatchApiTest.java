@@ -33,6 +33,7 @@ class MatchApiTest extends IntegrationTest {
                 .jsonPath("$.matches[1].run").isNumber()
                 .jsonPath("$.matches[1].innings").isNumber()
                 .jsonPath("$.matches[1].currentOver").isNumber()
+                .jsonPath("$.matches[1].nextPrediction.run").isNumber()
                 .jsonPath("$.matches[1].nextPrediction.innings").isNumber()
                 .jsonPath("$.matches[1].nextPrediction.over").isNumber();
     }

@@ -22,6 +22,12 @@ export function findMistakes(isSignup: boolean, name: string, email: string, pas
   return errors
 }
 
+/** Someone who came from a match to predict goes back to that tab, everyone else to the live match. */
+function pathAfterLogin() {
+  const matchId = new URLSearchParams(location.search).get('match')
+  return matchId ? `/matches/${encodeURIComponent(matchId)}#predict` : '/'
+}
+
 type Props = { mode: 'login' | 'signup'; onLogIn: (session: Session) => void }
 
 export default function AuthPage({ mode, onLogIn }: Props) {
@@ -45,7 +51,7 @@ export default function AuthPage({ mode, onLogIn }: Props) {
     setBusy(true)
     try {
       onLogIn(isSignup ? await signup(email, password, name) : await login(email, password))
-      navigate('/')
+      navigate(pathAfterLogin())
     } catch (e) {
       const { code, message } = e as ApiError
       setErrors({ [FIELD_OF_CODE[code] ?? 'form']: message })
@@ -82,7 +88,7 @@ export default function AuthPage({ mode, onLogIn }: Props) {
 
       <p className="mt-6">
         {isSignup ? 'Already have an account?' : 'New here?'}{' '}
-        <Link to={isSignup ? '/login' : '/signup'} className="inline-flex h-11 items-center font-bold underline">
+        <Link to={(isSignup ? '/login' : '/signup') + location.search} className="inline-flex h-11 items-center font-bold underline">
           {isSignup ? 'Log in' : 'Sign up'}
         </Link>
       </p>

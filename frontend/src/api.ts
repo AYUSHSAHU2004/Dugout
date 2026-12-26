@@ -1,4 +1,14 @@
-import type { Ball, BallsResponse, MatchDetails, Session } from './types'
+import type {
+  Ball,
+  BallsResponse,
+  Bucket,
+  LeaderboardAnswer,
+  MatchDetails,
+  MyPredictions,
+  OverRef,
+  Prediction,
+  Session,
+} from './types'
 
 const TIMEOUT_MS = 10_000
 
@@ -34,9 +44,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return body
 }
 
+function tokenHeader(token?: string): Record<string, string> {
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 function post<T>(path: string, body: object, token?: string): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (token) headers.Authorization = `Bearer ${token}`
+  const headers = { 'Content-Type': 'application/json', ...tokenHeader(token) }
   return request(path, { method: 'POST', headers, body: JSON.stringify(body) })
 }
 
@@ -59,6 +72,20 @@ export function signup(email: string, password: string, name: string) {
 
 export function login(email: string, password: string) {
   return post<Session>('/api/auth/login', { email, password })
+}
+
+/** The server works out the run, so it is not sent. */
+export function predict(matchId: string, { innings, over }: OverRef, bucket: Bucket, token: string) {
+  return post<Prediction>(`${matchPath(matchId)}/predictions`, { innings, over, bucket }, token)
+}
+
+export function getMyPredictions(matchId: string, token: string) {
+  return request<MyPredictions>(`${matchPath(matchId)}/predictions/me`, { headers: tokenHeader(token) })
+}
+
+/** Public. With a token, the answer also has the fan's own row. */
+export function getLeaderboard(matchId: string, token?: string) {
+  return request<LeaderboardAnswer>(`${matchPath(matchId)}/leaderboard`, { headers: tokenHeader(token) })
 }
 
 export function simulate(matchId: string, count: number, token: string) {

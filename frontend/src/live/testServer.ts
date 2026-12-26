@@ -15,7 +15,8 @@ export function makeBall(seq: number, changes: Partial<Ball> = {}): Ball {
 function makeDetails(lastSeq: number): MatchDetails {
   const score = { battingTeam: 'Team A', runs: lastSeq, wickets: 0, overs: '0.1', runRate: 6, target: null }
   return {
-    match: { id: 'demo', title: 'Demo', teams: ['Team A', 'Team B'], status: 'live', score, lastSeq },
+    match: { id: 'demo', title: 'Demo', teams: ['Team A', 'Team B'], status: 'live', score, lastSeq,
+      nextPrediction: { run: 1, innings: 1, over: 2 } },
     result: null, striker: 'A1', nonStriker: 'A2', bowler: 'B7', scorecard: [],
   }
 }

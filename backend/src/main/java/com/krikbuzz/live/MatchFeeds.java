@@ -34,6 +34,11 @@ public class MatchFeeds {
         feeds.get(message.matchId()).ingest(message.seq(), message.json());
     }
 
+    void onRedisFanMessage(String text) {
+        FanMessage message = json.readValue(text, FanMessage.class);
+        feeds.get(message.matchId()).broadcast(message.json());
+    }
+
     /** The safety net. If Redis loses a ball or is down, the ball still arrives, only a little later. */
     @Scheduled(fixedDelay = 500)
     void catchUpFromDatabase() {

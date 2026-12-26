@@ -30,6 +30,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(rules -> rules
                         .requestMatchers("/api/matches/*/simulate").hasRole("ADMIN")
+                        .requestMatchers("/api/matches/*/predictions/**").authenticated()
                         .anyRequest().permitAll())
                 // JwtFilter is not a bean, because Spring Boot would then also run it a second time by itself.
                 .addFilterBefore(new JwtFilter(jwtService), AuthorizationFilter.class)

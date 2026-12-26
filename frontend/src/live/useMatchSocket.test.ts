@@ -175,6 +175,24 @@ test('a live commentary message changes only its own ball', async () => {
   expect(result.current.balls[4].commentary).toBe('Quick single.')
 })
 
+test('results and leaderboards are passed on, and every hello counts as a connection', async () => {
+  const result = await openLive()
+  expect(result.current.connections).toBe(1)
+  const overResult = { type: 'over_result', matchId: 'demo', run: 1, innings: 1, over: 1, runs: 7, bucket: '6-10' }
+  const rows = [{ rank: 1, userId: 3, name: 'Asha', points: 10, exact: 1, played: 1 }]
+  await act(async () => {
+    sockets[0].send(overResult)
+    sockets[0].send({ type: 'leaderboard', matchId: 'demo', leaderboard: rows })
+  })
+  expect(result.current.overResult).toEqual(overResult)
+  expect(result.current.leaderboard).toEqual(rows)
+
+  await act(async () => sockets[0].breakConnection())
+  await pass(500)
+  await act(async () => sockets[1].sendHello(5))
+  expect(result.current.connections).toBe(2)
+})
+
 test('unknown and broken messages are ignored', async () => {
   const result = await openLive()
   await act(async () => {

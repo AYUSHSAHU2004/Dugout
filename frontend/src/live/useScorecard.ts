@@ -6,6 +6,7 @@ import { changesScorecard } from './ballText'
 /**
  * The full scorecard. It comes with every new connection (fromSocket), and is loaded again
  * after every over, wicket and win. Between those moments the last one stays on screen.
+ * The first ball of an over also loads it, because from then on the server names a new nextPrediction.
  */
 export function useScorecard(matchId: string, balls: Ball[], fromSocket: MatchDetails | null) {
   const [details, setDetails] = useState<MatchDetails | null>(null)
@@ -14,7 +15,7 @@ export function useScorecard(matchId: string, balls: Ball[], fromSocket: MatchDe
 
   useEffect(() => setDetails(fromSocket), [fromSocket])
 
-  const refreshAfter = balls.findLast(changesScorecard)?.seq ?? 0
+  const refreshAfter = balls.findLast((ball) => changesScorecard(ball) || ball.ballInOver === 1)?.seq ?? 0
   const outdated = details !== null && details.match.lastSeq < refreshAfter
 
   useEffect(() => {

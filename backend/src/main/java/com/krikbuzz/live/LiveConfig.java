@@ -55,6 +55,9 @@ public class LiveConfig implements WebSocketConfigurer {
         container.addMessageListener(
                 (message, pattern) -> feeds.onRedisMessage(new String(message.getBody(), StandardCharsets.UTF_8)),
                 new ChannelTopic(BallPublisher.CHANNEL));
+        container.addMessageListener((message, pattern) ->
+                        feeds.onRedisFanMessage(new String(message.getBody(), StandardCharsets.UTF_8)),
+                new ChannelTopic(OverResultPublisher.CHANNEL));
         return container;
     }
 }
