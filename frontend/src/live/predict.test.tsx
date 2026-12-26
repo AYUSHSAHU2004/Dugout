@@ -53,10 +53,13 @@ type PageProps = {
   connections?: number
   overResult?: OverResult | null
   broadcast?: LeaderboardRow[] | null
+  offline?: boolean
 }
 
 /** The Predict tab as MatchPage puts it together. The fan has user id 5. */
-function Page({ token = 'token', next = NEXT, started = false, connections = 1, overResult = null, broadcast = null }: PageProps) {
+function Page(props: PageProps) {
+  const { token = 'token', next = NEXT, started = false, connections = 1, overResult = null, broadcast = null } = props
+  const offline = props.offline ?? false
   const loggedIn = token !== ''
   const picks = usePredictions('demo', token || undefined, connections, overResult, onExpired)
   const board = useLeaderboard('demo', token || undefined, connections, broadcast)
@@ -65,9 +68,9 @@ function Page({ token = 'token', next = NEXT, started = false, connections = 1, 
       <p data-testid="news">{picks.news}</p>
       <PredictPanel
         matchId="demo" next={next} nextHasStarted={started} nextError={null} onRetryNext={() => {}}
-        latest={makeBall(100, { ...NEXT, over: 12 })} loggedIn={loggedIn} picks={picks}
+        latest={makeBall(100, { ...NEXT, over: 12 })} loggedIn={loggedIn} offline={offline} picks={picks}
       />
-      <Leaderboard board={board} userId={loggedIn ? 5 : undefined} mine={picks.mine} />
+      <Leaderboard board={board} userId={loggedIn ? 5 : undefined} mine={picks.mine} offline={offline} />
     </>
   )
 }
@@ -90,6 +93,28 @@ test('without a login there is a link that leads back to this match', async () =
   expect(screen.getByRole('link', { name: 'Log in to predict' }).getAttribute('href')).toBe('/login?match=demo')
   expect(screen.queryByRole('button')).toBeNull()
   expect(requests).toEqual(['GET leaderboard'])
+})
+
+test('offline the buckets are locked and the text says why', async () => {
+  const update = await open({ offline: true })
+  fireEvent.click(bucketButton(/6–10/))
+  await settle()
+  expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
+  expect(screen.getByText('You are offline. You can pick when you are back.')).toBeTruthy()
+  await update({ offline: false })
+  expect(bucketButton(/6–10/).getAttribute('aria-disabled')).toBe('false')
+})
+
+test('a screen reader hears what my tap did, but not the hint that changes with every over', async () => {
+  const update = await open()
+  const spoken = () => screen.getAllByRole('status').map((region) => region.textContent).join('')
+  expect(spoken()).toBe('')
+  await update({ started: true })
+  expect(screen.getByText(/Locked: this over has started/)).toBeTruthy()
+  expect(spoken()).toBe('')
+  mine = { ...mine, predictions: [makePrediction()] }
+  await update({ connections: 2 })
+  expect(spoken()).toBe('Your pick is saved. It cannot be changed.')
 })
 
 test('a pick is sent once, then saved and shown', async () => {

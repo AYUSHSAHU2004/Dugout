@@ -3,9 +3,9 @@ import type { MyPredictions } from '../types'
 import { countText } from './predictionText'
 import type { LeaderboardState } from './useLeaderboard'
 
-type Props = { board: LeaderboardState; userId: number | undefined; mine: MyPredictions | null }
+type Props = { board: LeaderboardState; userId: number | undefined; mine: MyPredictions | null; offline: boolean }
 
-export default function Leaderboard({ board: { board, error, retry }, userId, mine }: Props) {
+export default function Leaderboard({ board: { board, error, retry }, userId, mine, offline }: Props) {
   const inTop = board?.rows.some((row) => row.userId === userId)
   return (
     <section aria-labelledby="leaderboard" className="mt-6 pb-6">
@@ -16,11 +16,14 @@ export default function Leaderboard({ board: { board, error, retry }, userId, mi
         <ErrorBox text={`Could not load the ${board ? 'newest ' : ''}leaderboard. ${error.message}`} onRetry={retry} />
       )}
       {board === null ? (
-        !error && (
+        !error &&
+        (offline ? (
+          <p className="mt-1 text-sm text-haze">You are offline. The leaderboard loads when you are back.</p>
+        ) : (
           <div role="status" className="mt-2 h-24 animate-pulse rounded-lg bg-line">
             <span className="sr-only">Loading the leaderboard</span>
           </div>
-        )
+        ))
       ) : board.rows.length === 0 ? (
         <p className="mt-1 text-sm text-haze">
           Nobody has a result yet. Pick a bucket for the next over and you could be the first.

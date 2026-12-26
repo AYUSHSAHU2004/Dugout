@@ -6,15 +6,15 @@ import { MAX_LENGTH, type Chat } from './useChat'
 
 const AT_END_PX = 40
 
-type Props = { matchId: string; chat: Chat; userId: number | undefined }
+type Props = { matchId: string; chat: Chat; userId: number | undefined; offline: boolean }
 
-export default function ChatPanel({ matchId, chat, userId }: Props) {
+export default function ChatPanel({ matchId, chat, userId, offline }: Props) {
   return (
     // As high as the space that is left on the screen, so the input is always visible and only the list scrolls.
     // The 6 rem are the bar with the logo and the line above the chat. A wide screen has the tabs there too.
     <section
       aria-label="Fan chat"
-      className="flex h-[calc(100dvh-var(--header-height)-6rem)] min-h-72 flex-col lg:h-[calc(100dvh-var(--header-height)-9rem)]"
+      className="flex h-[calc(100dvh-var(--header-height)-6rem-env(safe-area-inset-bottom))] min-h-72 flex-col lg:h-[calc(100dvh-var(--header-height)-9rem)]"
     >
       {chat.loadError && (
         <ErrorBox text={`Could not load the chat. ${chat.loadError.message}`} onRetry={chat.reload} />
@@ -26,7 +26,9 @@ export default function ChatPanel({ matchId, chat, userId }: Props) {
           {chat.loaded ? (
             <p>Nobody has said anything yet. Be the first!</p>
           ) : (
-            !chat.loadError && <p role="status">Loading the chat</p>
+            !chat.loadError && (
+              <p role="status">{offline ? 'You are offline. The chat loads when you are back.' : 'Loading the chat'}</p>
+            )
           )}
         </div>
       )}
@@ -38,7 +40,7 @@ export default function ChatPanel({ matchId, chat, userId }: Props) {
           Log in to join the chat
         </Link>
       ) : (
-        <Composer chat={chat} />
+        <Composer chat={chat} offline={offline} />
       )}
     </section>
   )
@@ -83,7 +85,7 @@ function Messages({ messages, userId }: { messages: ChatMessage[]; userId: numbe
       <ol
         ref={list}
         onScroll={onScroll}
-        role="log"
+        // Not role="log": screen readers would then read out every new message, and in a busy chat that never ends.
         aria-label="Chat messages, newest last"
         tabIndex={0}
         className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain py-2 pr-2 focus-visible:-outline-offset-3"
@@ -127,27 +129,40 @@ function Message({ message, mine }: { message: ChatMessage; mine: boolean }) {
   )
 }
 
-function Composer({ chat }: { chat: Chat }) {
+function Composer({ chat, offline }: { chat: Chat; offline: boolean }) {
   const tooLong = chat.length > MAX_LENGTH
+  const input = useRef<HTMLInputElement>(null)
+
+  // The keyboard of a phone takes the lower half of the screen. When it opens, bring the input above it.
+  useEffect(() => {
+    const screen = window.visualViewport
+    if (!screen) return
+    const onResize = () => {
+      if (document.activeElement === input.current) input.current?.scrollIntoView({ block: 'center' })
+    }
+    screen.addEventListener('resize', onResize)
+    return () => screen.removeEventListener('resize', onResize)
+  }, [])
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    chat.send()
+    if (!offline) chat.send()
   }
 
   return (
     <form onSubmit={submit} className="shrink-0 pt-3">
       {chat.problem && (
-        <p role="alert" className="mb-2 rounded-lg border border-ball px-3 py-2 text-sm">
+        <p id="chat-problem" role="alert" className="mb-2 rounded-lg border border-ball px-3 py-2 text-sm">
           {chat.problem}
         </p>
       )}
       <div className="flex gap-2">
         {/* readOnly instead of disabled while sending, because a disabled field loses the keyboard focus. */}
         <input
+          ref={input}
           type="text"
           aria-label="Your message"
-          aria-describedby="chat-counter"
+          aria-describedby={chat.problem ? 'chat-problem chat-counter' : 'chat-counter'}
           aria-invalid={tooLong}
           placeholder="Talk about the match"
           autoComplete="off"
@@ -161,15 +176,15 @@ function Composer({ chat }: { chat: Chat }) {
         />
         <button
           type="submit"
-          aria-disabled={!chat.canSend}
+          aria-disabled={!chat.canSend || offline}
           className="h-12 min-w-24 shrink-0 rounded-lg bg-ball px-3 font-bold text-ink tabular-nums aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
         >
           {chat.secondsLeft > 0 ? `Wait ${chat.secondsLeft} s` : chat.sending ? 'Sending' : 'Send'}
         </button>
       </div>
       <p id="chat-counter" className={`mt-1 text-xs tabular-nums ${tooLong ? 'font-bold text-ball' : 'text-haze'}`}>
-        {chat.length} of {MAX_LENGTH} characters
-        {tooLong && '. Please make it shorter.'}
+        {offline ? 'You are offline. Your text stays here.' : `${chat.length} of ${MAX_LENGTH} characters`}
+        {!offline && tooLong && '. Please make it shorter.'}
       </p>
     </form>
   )

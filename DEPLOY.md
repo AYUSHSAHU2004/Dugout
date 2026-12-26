@@ -87,7 +87,7 @@ All settings are in `~/dugout/.env` on the server. Only its owner can read it. A
 
 ### AI provider
 
-There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same six variables, for example `LLM_ASK_MODEL`.
+There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same six variables, for example `LLM_ASK_MODEL`. `COMMENTARY` has one more, the limit per hour.
 
 | Variable | Meaning |
 |---|---|
@@ -96,6 +96,7 @@ There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same si
 | LLM_*_MODEL | Name of the model |
 | LLM_*_REASONING_EFFORT | The lowest setting this model knows (`none` or `low`). Empty: it is not sent. |
 | LLM_*_RPM, LLM_*_RPD | Our own limit of calls per minute and per day. 0 switches the use off. |
+| LLM_COMMENTARY_RPH | Limit per hour, spread evenly. 15, which is also the default, means at most one call every 4 minutes. 0: no limit per hour. |
 
 The values in `.env.example` are for Groq's free plan, which allows 10 calls a minute and 100 a day for each model. That is why each use has a model of its own, and why our limits are 8 and 90.
 

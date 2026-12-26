@@ -16,11 +16,12 @@ type Props = {
   onRetryNext: () => void
   latest: Ball | undefined
   loggedIn: boolean
+  offline: boolean
   picks: Picks
 }
 
 export default function PredictPanel(props: Props) {
-  const { matchId, next, nextHasStarted, nextError, onRetryNext, latest, loggedIn, picks } = props
+  const { matchId, next, nextHasStarted, nextError, onRetryNext, latest, loggedIn, offline, picks } = props
   return (
     <>
       <section aria-labelledby="next-over" className="mt-4 rounded-lg border border-line bg-panel p-4">
@@ -43,15 +44,22 @@ export default function PredictPanel(props: Props) {
         ) : picks.mine === null ? (
           picks.loadError ? (
             <ErrorBox text={picks.loadError.message} onRetry={picks.reload} />
+          ) : offline ? (
+            <p className="mt-3 min-h-33 text-sm text-haze">You are offline. Your picks load when you are back.</p>
           ) : (
-            <div role="status" className="mt-3 h-20 animate-pulse rounded-lg bg-line">
+            // As high as the three buttons with the line below them.
+            <div role="status" className="mt-3 h-33 animate-pulse">
+              <div className="h-20 rounded-lg bg-line" />
               <span className="sr-only">Loading your picks</span>
             </div>
           )
         ) : (
-          <Buckets next={next} locked={nextHasStarted} picks={picks} />
+          <Buckets next={next} locked={nextHasStarted} offline={offline} picks={picks} />
         )}
       </section>
+      {loggedIn && picks.mine === null && !picks.loadError && !offline && (
+        <div aria-hidden="true" className="mt-6 h-32 animate-pulse rounded-lg bg-line" />
+      )}
       {loggedIn && picks.mine !== null && (
         <MyPicks predictions={picks.mine.predictions} latest={latest} error={picks.loadError} onRetry={picks.reload} />
       )}
@@ -59,17 +67,20 @@ export default function PredictPanel(props: Props) {
   )
 }
 
-function Buckets({ next, locked, picks }: { next: OverRef; locked: boolean; picks: Picks }) {
+type BucketsProps = { next: OverRef; locked: boolean; offline: boolean; picks: Picks }
+
+function Buckets({ next, locked, offline, picks }: BucketsProps) {
   const { mine, sending, problem, pick } = picks
   const picked = mine?.predictions.find((prediction) => sameOver(prediction, next))?.bucket
-  const canPick = !locked && !picked && !sending
+  const canPick = !locked && !picked && !sending && !offline
   // An old problem is only interesting for the over on screen. "Locked" is the reason why that over changed.
   const shownProblem =
     problem && !picked && (sameOver(problem.over, next) || problem.error.code === 'PREDICTION_LOCKED') ? problem : null
 
+  // What the fan's own tap did. Screen readers read this out, but not the hint, which changes with every over.
+  const outcome = sending ? 'Sending your pick' : picked ? 'Your pick is saved. It cannot be changed.' : ''
   let hint = '10 points for the right bucket, 3 for the one next to it.'
-  if (sending) hint = 'Sending your pick'
-  else if (picked) hint = 'Your pick is saved. It cannot be changed.'
+  if (offline) hint = 'You are offline. You can pick when you are back.'
   else if (locked) hint = 'Locked: this over has started. The next one opens in a moment.'
 
   return (
@@ -101,8 +112,10 @@ function Buckets({ next, locked, picks }: { next: OverRef; locked: boolean; pick
           )
         })}
       </div>
-      <p role="status" className="mt-3 text-sm text-haze">
-        {hint}
+      {/* Room for two lines, so that nothing below it moves when the text changes. */}
+      <p className="mt-3 min-h-10 text-sm text-haze">
+        <span role="status">{outcome}</span>
+        {!outcome && hint}
       </p>
       {shownProblem && (
         <ErrorBox

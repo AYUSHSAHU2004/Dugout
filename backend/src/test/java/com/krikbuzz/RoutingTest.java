@@ -26,6 +26,17 @@ class RoutingTest extends IntegrationTest {
                 .expectBody(String.class).isEqualTo("console.log(\"test asset\");\n");
     }
 
+    @Test
+    void onlyFilesWithAHashInTheirNameMayBeCached() {
+        http.get().uri("/assets/app.js").exchange()
+                .expectHeader().valueEquals("Cache-Control", "max-age=31536000, public, immutable");
+        // A cached index.html would keep pointing to the files of the version before.
+        for (String path : new String[] {"/", "/matches/demo", "/api/matches", "/assets/missing.js"}) {
+            http.get().uri(path).exchange()
+                    .expectHeader().valueMatches("Cache-Control", ".*no-store.*");
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/api", "/api/nope", "/api/a/b", "/ws/nope", "/assets/missing.js"})
     void unknownApiWsAndFilePathsReturnJson404(String path) {

@@ -4,13 +4,17 @@ import org.springframework.core.env.Environment;
 
 /**
  * The env vars of one use. reasoningEffort is only sent if it is set, because its values differ per model.
- * rpm and rpd are our own limits per minute and per day. Set them below those of the provider.
+ * rpm, rph and rpd are our own limits per minute, hour and day. Set them below those of the provider.
+ * An rph of 0 means that there is no limit per hour.
  */
-public record LlmSettings(String baseUrl, String apiKey, String model, String reasoningEffort, int rpm, int rpd) {
+public record LlmSettings(
+        String baseUrl, String apiKey, String model, String reasoningEffort, int rpm, int rph, int rpd) {
 
     // Low enough for a free plan.
     private static final int DEFAULT_RPM = 8;
     private static final int DEFAULT_RPD = 90;
+    // Wickets and sixes come so often that they would use up the whole day in 40 minutes.
+    private static final int DEFAULT_COMMENTARY_RPH = 15;
 
     static LlmSettings read(Environment env, LlmUse use) {
         String prefix = "LLM_" + use + "_";
@@ -20,6 +24,7 @@ public record LlmSettings(String baseUrl, String apiKey, String model, String re
                 text(env, prefix + "MODEL"),
                 text(env, prefix + "REASONING_EFFORT"),
                 number(env, prefix + "RPM", DEFAULT_RPM),
+                number(env, prefix + "RPH", use == LlmUse.COMMENTARY ? DEFAULT_COMMENTARY_RPH : 0),
                 number(env, prefix + "RPD", DEFAULT_RPD));
     }
 
@@ -46,6 +51,6 @@ public record LlmSettings(String baseUrl, String apiKey, String model, String re
     /** A record would print all its values, so the key could end up in a log. */
     @Override
     public String toString() {
-        return "LlmSettings[" + model + ", rpm=" + rpm + ", rpd=" + rpd + "]";
+        return "LlmSettings[" + model + ", rpm=" + rpm + ", rph=" + rph + ", rpd=" + rpd + "]";
     }
 }

@@ -29,8 +29,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function Page({ matchId = 'demo' }) {
-  return <AskPanel ask={useAsk(matchId, undefined)} />
+function Page({ matchId = 'demo', offline = false }) {
+  return <AskPanel ask={useAsk(matchId, undefined)} offline={offline} />
 }
 
 const field = () => screen.getByLabelText<HTMLInputElement>('Your question')
@@ -112,6 +112,16 @@ test('after a 429 the question is back in the field and the button counts down',
   await act(async () => vi.advanceTimersByTime(3250))
   screen.getByText('Ask')
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('offline nothing is sent, and the text says why', async () => {
+  render(<Page offline />)
+  await ask('score')
+  fireEvent.click(screen.getByRole('button', { name: 'Who is the top scorer?' }))
+  await settle()
+  expect(posted).toEqual([])
+  expect(field().value).toBe('score')
+  screen.getByText('You are offline. You can ask when you are back.')
 })
 
 test('a question longer than 300 characters is not sent', async () => {

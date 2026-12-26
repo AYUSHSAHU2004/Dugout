@@ -13,6 +13,7 @@ import Scorecard from './Scorecard'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
 import { sameOver } from './ballText'
+import { isHighlight, newsOf, useBigMoment } from './bigMoment'
 import { useAsk } from './useAsk'
 import { useChat } from './useChat'
 import { useIsDesktop } from './useIsDesktop'
@@ -39,26 +40,28 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
   const ask = useAsk(matchId, session?.token)
   const header = useHeaderHeight(live.details !== null)
+  const moment = useBigMoment(live.balls)
+  const offline = live.status === 'offline'
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
 
   if (scorecard.details === null) {
+    if (!live.error) return <Loading />
     return (
       <main className="mx-auto max-w-6xl p-4">
-        {live.error?.status === 404 ? (
+        <h1 className="sr-only">Live match</h1>
+        {live.error.status === 404 ? (
           <div className="py-10 text-center">
             <p>{live.error.message}</p>
             <Link to="/" className="inline-flex h-11 items-center font-bold underline">
               Go to the live match
             </Link>
           </div>
-        ) : live.error ? (
+        ) : (
           <>
             {pill}
             <ErrorBox text={live.error.message} onRetry={live.retry} />
           </>
-        ) : (
-          <Loading />
         )}
       </main>
     )
@@ -89,41 +92,50 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           onRetryNext={scorecard.retry}
           latest={live.balls.at(-1)}
           loggedIn={session !== null}
+          offline={offline}
           picks={picks}
         />
-        <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} />
+        <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} offline={offline} />
       </>
     ),
-    Chat: <ChatPanel matchId={matchId} chat={chat} userId={userId} />,
-    Ask: <AskPanel ask={ask} />,
+    Chat: <ChatPanel matchId={matchId} chat={chat} userId={userId} offline={offline} />,
+    Ask: <AskPanel ask={ask} offline={offline} />,
   }
 
   const tabBar = <Tabs tabs={tabs} selected={tab} unreadChat={chat.unread} onSelect={selectTab} />
   const panel = (
-    <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
+    // tabIndex: a panel with only text in it can then also be reached and scrolled with the keyboard.
+    <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="focus-visible:outline-offset-4">
       {panels[tab]}
     </div>
   )
 
   return (
     <main>
-      {/* Outside the tabs, so that a screen reader hears about the points on every tab. */}
+      {/* All that a screen reader says by itself about the match: wickets, boundaries and over ends, and what an
+          over brought the fan. Outside the tabs, so that it is heard on every tab. */}
+      <p role="status" data-testid="news" className="sr-only">
+        {moment && newsOf(moment)}
+      </p>
       <p role="status" className="sr-only">
         {picks.news}
       </p>
       {/* On a very low screen, such as a phone held sideways, it would cover the feed, so it scrolls away. */}
       <div ref={header} className="floodlit top-0 z-20 border-b border-line [@media(min-height:500px)]:sticky">
-        <Scoreboard balls={live.balls} details={scorecard.details} pill={pill} />
+        <Scoreboard
+          balls={live.balls}
+          details={scorecard.details}
+          pill={pill}
+          highlight={moment && isHighlight(moment) && moment.seq === live.balls.at(-1)?.seq ? moment : null}
+        />
         {!isDesktop && tabBar}
       </div>
 
       <div className="mx-auto max-w-6xl px-4 pb-8">
-        {live.status === 'offline' ? (
-          <p className="my-3 rounded-lg border border-haze p-3 text-sm">
-            You are offline, so the score may be out of date. When you are back, the missed balls load by themselves.
-          </p>
+        {/* One line in every state, so that the tab below it never jumps. */}
+        {offline ? (
+          <p className="min-h-7 pt-2 text-xs font-bold">You are offline. Missed balls load when you are back.</p>
         ) : (
-          // The line keeps its height while the number is unknown, so the feed does not jump.
           <p className="min-h-7 pt-2 text-xs text-haze">
             {live.fans !== null && (live.fans === 1 ? '1 fan is watching' : `${live.fans} fans are watching`)}
           </p>
@@ -161,20 +173,32 @@ function useHeaderHeight(shown: boolean) {
   return header
 }
 
-/** Grey shapes in the size of the scoreboard and the first rows. */
+/** Grey shapes in the places of the scoreboard, the tabs and the first balls, so that little moves when they come. */
 function Loading() {
   return (
-    <div role="status" className="animate-pulse">
-      <span className="sr-only">Loading the match</span>
-      <div className="h-5 w-48 rounded bg-line" />
-      <div className="mt-3 h-14 w-36 rounded bg-line" />
-      <div className="mt-3 h-10 rounded bg-line" />
-      {[1, 2, 3, 4].map((row) => (
-        <div key={row} className="mt-5 flex gap-3">
-          <div className="size-11 rounded-full bg-line" />
-          <div className="h-11 flex-1 rounded bg-line" />
+    <main>
+      <h1 className="sr-only">Live match</h1>
+      <p role="status" className="sr-only">
+        Loading the match
+      </p>
+      <div aria-hidden="true" className="animate-pulse">
+        <div className="floodlit border-b border-line">
+          <div className="mx-auto h-49 max-w-6xl px-4 pt-3 lg:h-40.5 lg:pt-5">
+            <div className="h-5 w-48 rounded bg-line" />
+            <div className="mt-3 h-12 w-36 rounded bg-line lg:h-16" />
+            <div className="mt-4 h-16 rounded bg-line lg:hidden" />
+          </div>
+          <div className="h-11 lg:hidden" />
         </div>
-      ))}
-    </div>
+        <div className="mx-auto max-w-6xl px-4 pt-7">
+          {[1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="flex gap-3 border-b border-line/60 py-3">
+              <div className="size-11 rounded-full bg-line" />
+              <div className="h-16 flex-1 rounded bg-line lg:max-w-1/2" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
   )
 }

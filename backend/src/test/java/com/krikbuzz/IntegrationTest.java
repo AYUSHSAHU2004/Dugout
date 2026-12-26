@@ -31,6 +31,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "LLM_COMMENTARY_BASE_URL=http://llm.invalid",
         "LLM_COMMENTARY_MODEL=test-model",
         "LLM_COMMENTARY_RPM=1000",
+        "LLM_COMMENTARY_RPH=0",
         "LLM_COMMENTARY_RPD=10000",
         "LLM_ASK_API_KEY=test-key",
         "LLM_ASK_BASE_URL=http://llm.invalid",

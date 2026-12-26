@@ -61,6 +61,17 @@ class LlmServiceTest {
     }
 
     @Test
+    void theCallsOfAnHourAreSpreadOut() throws InterruptedException {
+        // 3600 an hour is one a second, so the test does not have to wait for 4 minutes.
+        LlmService service = TestLlm.service(client, new LlmSettings("http://llm.invalid", "key", "m", "", 100, 3600, 1000));
+        assertThat(callsFor(service)).isEqualTo(1);
+        assertThat(callsFor(service)).isZero();
+        Thread.sleep(1050);
+        assertThat(callsFor(service)).isEqualTo(1);
+        assertThat(callsFor(service)).isZero();
+    }
+
+    @Test
     void everyUseHasItsOwnBudget() {
         LlmService service = TestLlm.service(client, TestLlm.settings("key", 2, 1000));
         for (LlmUse use : LlmUse.values()) {
@@ -157,7 +168,9 @@ class LlmServiceTest {
                 .withProperty("LLM_ASK_RPM", "3")
                 .withProperty("LLM_ASK_RPD", "");
         assertThat(LlmSettings.read(env, LlmUse.ASK))
-                .isEqualTo(new LlmSettings("https://llm.example/v1", "key", "big", "", 3, 90));
+                .isEqualTo(new LlmSettings("https://llm.example/v1", "key", "big", "", 3, 0, 90));
         assertThat(LlmSettings.read(env, LlmUse.COMMENTARY).isComplete()).isFalse();
+        // This also has to work on a server whose .env does not have the variable yet.
+        assertThat(LlmSettings.read(env, LlmUse.COMMENTARY).rph()).isEqualTo(15);
     }
 }

@@ -291,6 +291,6 @@ public final class BankGenerator {
             env.load(file);
         }
         return new LlmSettings(env.getProperty("LLM_ASK_BASE_URL"), env.getProperty("LLM_ASK_API_KEY"),
-                model, reasoningEffort, 0, 0);
+                model, reasoningEffort, 0, 0, 0);
     }
 }

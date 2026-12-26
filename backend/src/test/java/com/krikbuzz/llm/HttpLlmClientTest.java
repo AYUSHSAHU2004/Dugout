@@ -64,7 +64,7 @@ class HttpLlmClientTest {
     }
 
     private LlmReply send(String reasoningEffort) throws LlmException {
-        return client.send(new LlmSettings(url, "the-key", "the-model", reasoningEffort, 1, 1), REQUEST,
+        return client.send(new LlmSettings(url, "the-key", "the-model", reasoningEffort, 1, 0, 1), REQUEST,
                 Duration.ofMillis(800));
     }
 
@@ -154,8 +154,8 @@ class HttpLlmClientTest {
     @Test
     void aMistakeInTheSettingsNeverShowsTheKey() {
         for (LlmSettings wrong : new LlmSettings[] {
-                new LlmSettings("no address", "the-key", "m", "", 1, 1),
-                new LlmSettings(url, "the-key\nsecond line", "m", "", 1, 1)}) {
+                new LlmSettings("no address", "the-key", "m", "", 1, 0, 1),
+                new LlmSettings(url, "the-key\nsecond line", "m", "", 1, 0, 1)}) {
             assertThatThrownBy(() -> client.send(wrong, REQUEST, Duration.ofSeconds(1)))
                     .isInstanceOf(LlmException.class).hasNoCause().hasMessage("REFUSED");
         }

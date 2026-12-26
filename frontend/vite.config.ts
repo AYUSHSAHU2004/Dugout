@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     // The tests run in Node, with a simulated browser page.
     environment: 'jsdom',
+    // The tests in e2e/ belong to Playwright.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

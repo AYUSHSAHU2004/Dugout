@@ -16,7 +16,7 @@ public final class TestLlm {
     }
 
     public static LlmSettings settings(String key, int rpm, int rpd) {
-        return new LlmSettings("http://llm.invalid", key, "test-model", "", rpm, rpd);
+        return new LlmSettings("http://llm.invalid", key, "test-model", "", rpm, 0, rpd);
     }
 
     public static LlmService service(LlmClient client, LlmSettings settings) {

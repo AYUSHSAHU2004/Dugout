@@ -13,7 +13,7 @@ const SUGGESTIONS = [
   'Sabse zyada chhakke kisne maare?',
 ]
 
-export default function AskPanel({ ask }: { ask: Ask }) {
+export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean }) {
   const newest = ask.asked[0]
   return (
     <section aria-label="Ask the match" className="py-3">
@@ -21,15 +21,15 @@ export default function AskPanel({ ask }: { ask: Ask }) {
       <p role="status" className="sr-only">
         {ask.asking ? 'Looking it up' : newest?.answer?.answer}
       </p>
-      <Question ask={ask} />
+      <Question ask={ask} offline={offline} />
       {/* On a phone one row that scrolls sideways, so that the answer below it is on the screen too. */}
       <ul aria-label="Suggested questions" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:flex-wrap lg:px-0">
         {SUGGESTIONS.map((question) => (
           <li key={question} className="shrink-0">
             <button
               type="button"
-              aria-disabled={!ask.canAsk}
-              onClick={() => ask.suggest(question)}
+              aria-disabled={!ask.canAsk || offline}
+              onClick={() => !offline && ask.suggest(question)}
               className="h-11 rounded-full border border-line bg-panel px-4 text-sm whitespace-nowrap aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
             >
               {question}
@@ -45,9 +45,9 @@ export default function AskPanel({ ask }: { ask: Ask }) {
         <ol aria-label="Your questions, newest first" className="mt-4 flex flex-col gap-4">
           {ask.asked.map((one) => (
             <li key={one.id}>
-              <h3 dir="auto" className="font-bold wrap-anywhere">
+              <h2 dir="auto" className="font-bold wrap-anywhere">
                 {one.question}
-              </h3>
+              </h2>
               <Result one={one} onRetry={() => ask.retry(one)} />
             </li>
           ))}
@@ -57,18 +57,18 @@ export default function AskPanel({ ask }: { ask: Ask }) {
   )
 }
 
-function Question({ ask }: { ask: Ask }) {
+function Question({ ask, offline }: { ask: Ask; offline: boolean }) {
   const tooLong = ask.length > MAX_LENGTH
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    ask.sendDraft()
+    if (!offline) ask.sendDraft()
   }
 
   return (
     <form onSubmit={submit}>
       {ask.problem && (
-        <p role="alert" className="mb-2 rounded-lg border border-ball px-3 py-2 text-sm">
+        <p id="ask-problem" role="alert" className="mb-2 rounded-lg border border-ball px-3 py-2 text-sm">
           {ask.problem}
         </p>
       )}
@@ -76,7 +76,7 @@ function Question({ ask }: { ask: Ask }) {
         <input
           type="text"
           aria-label="Your question"
-          aria-describedby="ask-counter"
+          aria-describedby={ask.problem ? 'ask-problem ask-counter' : 'ask-counter'}
           aria-invalid={tooLong}
           placeholder="Ask about this match"
           autoComplete="off"
@@ -89,15 +89,15 @@ function Question({ ask }: { ask: Ask }) {
         />
         <button
           type="submit"
-          aria-disabled={!ask.canSend}
+          aria-disabled={!ask.canSend || offline}
           className="h-12 min-w-24 shrink-0 rounded-lg bg-ball px-3 font-bold text-ink tabular-nums aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
         >
           {ask.secondsLeft > 0 ? `Wait ${ask.secondsLeft} s` : ask.asking ? 'Asking' : 'Ask'}
         </button>
       </div>
       <p id="ask-counter" className={`mt-1 text-xs tabular-nums ${tooLong ? 'font-bold text-ball' : 'text-haze'}`}>
-        {ask.length} of {MAX_LENGTH} characters
-        {tooLong && '. Please make it shorter.'}
+        {offline ? 'You are offline. You can ask when you are back.' : `${ask.length} of ${MAX_LENGTH} characters`}
+        {!offline && tooLong && '. Please make it shorter.'}
       </p>
     </form>
   )
@@ -105,7 +105,8 @@ function Question({ ask }: { ask: Ask }) {
 
 function Result({ one, onRetry }: { one: Asked; onRetry: () => void }) {
   if (one.error) return <ErrorBox text={one.error} onRetry={onRetry} />
-  if (!one.answer) return <p className="mt-1 animate-pulse text-haze">Looking it up</p>
+  // As high as a short answer, so that the questions below it hardly move.
+  if (!one.answer) return <p className="mt-1 h-15 animate-pulse rounded-lg bg-panel px-3 py-2 text-haze">Looking it up</p>
   return one.answer.grounded ? <Answer answer={one.answer} /> : <Refusal answer={one.answer} />
 }
 

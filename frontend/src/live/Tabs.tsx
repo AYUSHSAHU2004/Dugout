@@ -8,9 +8,15 @@ type Props = { tabs: Tab[]; selected: Tab; unreadChat: number; onSelect: (tab: T
 export default function Tabs({ tabs, selected, unreadChat, onSelect }: Props) {
   // Only the selected tab is reached with the Tab key. The arrow keys move between the tabs.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (step === 0) return
-    const next = (tabs.indexOf(selected) + step + tabs.length) % tabs.length
+    const current = tabs.indexOf(selected)
+    const last = tabs.length - 1
+    let next
+    if (event.key === 'ArrowRight') next = current === last ? 0 : current + 1
+    else if (event.key === 'ArrowLeft') next = current === 0 ? last : current - 1
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = last
+    else return
+    event.preventDefault() // Home and End would also scroll the page.
     onSelect(tabs[next])
     event.currentTarget.querySelectorAll('button')[next].focus()
   }

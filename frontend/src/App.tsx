@@ -16,6 +16,12 @@ export default function App() {
     if (isAuthPage && session) navigate('/')
   }, [isAuthPage, session])
 
+  // Screen readers read the title first, and it names the browser tab.
+  const page = path === '/login' ? 'Log in' : path === '/signup' ? 'Sign up' : matchId ? 'Live match' : 'Page not found'
+  useEffect(() => {
+    document.title = `${page} | Dugout`
+  }, [page])
+
   return (
     <>
       <TopBar user={session?.user ?? null} onLogOut={logOut} />
@@ -23,7 +29,7 @@ export default function App() {
         <div role="alert" className="flex items-center justify-between gap-3 border-y border-ball px-4 py-2 text-sm">
           <p>
             Your login has expired. You can keep watching, or{' '}
-            <Link to="/login" className="font-bold underline">
+            <Link to="/login" className="inline-flex h-11 items-center font-bold underline">
               log in again
             </Link>
             .

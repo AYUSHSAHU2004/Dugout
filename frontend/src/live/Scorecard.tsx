@@ -12,10 +12,16 @@ export default function Scorecard({ details, error, onRetry }: Props) {
     <div className="pt-4">
       {error && <ErrorBox text={`This scorecard is out of date. ${error.message}`} onRetry={onRetry} />}
       {details.result && <p className="mb-4 font-bold">{details.result}</p>}
-      {innings.map((card) => (
-        <Innings key={card.innings} card={card} />
-      ))}
-      <p className="pb-6 text-sm text-haze">Updated after every over and every wicket.</p>
+      {details.match.lastSeq === 0 ? (
+        <p className="py-6 text-center text-haze">No ball has been bowled yet. The scorecard starts with the first one.</p>
+      ) : (
+        <>
+          {innings.map((card) => (
+            <Innings key={card.innings} card={card} />
+          ))}
+          <p className="pb-6 text-sm text-haze">Updated after every over and every wicket.</p>
+        </>
+      )}
     </div>
   )
 }

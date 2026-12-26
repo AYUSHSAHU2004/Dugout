@@ -5,6 +5,7 @@ A live cricket match centre: scoreboard, ball-by-ball feed, predictions with a l
 - [BRIEF.md](BRIEF.md): the task
 - [PROGRESS.md](PROGRESS.md): what is done, all decisions, known issues, and an explanation of every phase
 - [DEPLOY.md](DEPLOY.md): hosting on our own server
+- [docs/screenshots](docs/screenshots): every tab on a phone and on a wide screen
 
 ## Run it
 
@@ -31,7 +32,14 @@ npm ci
 npm test
 ```
 
-No test ever calls a real AI provider.
+The browser tests need the app from "Run it" and an installed Chrome. They sign up, predict, chat, go offline, and look for accessibility problems with axe. The address is fixed to localhost:8080, so they never touch the live site.
+
+```
+cd frontend
+npm run e2e
+```
+
+The backend and frontend tests never call a real AI provider. The browser tests send nothing to one either, but if `.env` has a commentary key, the running app may write a live line while they watch the match.
 
 ## Ask the match
 
@@ -53,7 +61,7 @@ Every ball has one line of commentary. Most of these lines are **not written liv
 
 **Layer 1: the bank, for every ball.** The bank has 340 lines, all written in advance by AI models. 146 come from two models at Groq (qwen/qwen3.8-27b and openai/gpt-oss-120b), and the coding assistant used for this project wrote the other 194, because the free Groq quota was too small for all of them. Our validator ([LineRules](backend/src/main/java/com/krikbuzz/commentary/LineRules.java)) checked every line, and a test checks them again on every build. There are at least two lines for each of the 88 situations that our ball generator can produce, for example "six with a pull" or "caught off an edge". If a situation ever has no line, a general one for the outcome is used, for example any "four" line. They are all in [bank.json](backend/src/main/resources/commentary/bank.json). When a ball is created, the server picks a line that fits what happened and fills in the names and the zone of that ball. This happens in memory, without any AI call, so the line is already in the ball when it is sent. The same line can come again, but not within 20 balls unless all lines for that situation were just used.
 
-**Layer 2: live lines, for big moments.** After a wicket or a six, and only while somebody is watching, the server asks a model for a new line. The input is the JSON of that one ball. If the answer comes within 3 seconds and passes the checks, it replaces the bank line on every screen, and in the database. With the free quota this is possible at most 90 times a day, so on a busy day most big moments keep their bank line too.
+**Layer 2: live lines, for big moments.** After a wicket or a six, and only while somebody is watching, the server asks a model for a new line. The input is the JSON of that one ball. If the answer comes within 3 seconds and passes the checks, it replaces the bank line on every screen, and in the database. With the free quota this is possible at most 90 times a day. The calls are spread out, at most one every 4 minutes (15 an hour), so that a fan who comes later still sees some. Most big moments therefore keep their bank line too.
 
 **A ball never waits for the AI.** The live line is asked for after the ball is stored and sent, on a thread of its own. If the AI is slow, down, over its budget or not set up, the bank line stays.
 

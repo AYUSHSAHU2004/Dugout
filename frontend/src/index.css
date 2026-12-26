@@ -16,12 +16,16 @@
 
 @layer base {
   html {
+    /* About right until MatchPage has measured the real height. Without it the chat would jump on load. */
+    --header-height: 15rem;
     color-scheme: dark;
     background: var(--color-night);
   }
 
   body {
     min-height: 100vh;
+    /* The notch, the round corners and the home bar of a phone. 0 on all other screens. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     color: var(--color-light);
     font-family: var(--font-sans);
   }
@@ -32,6 +36,11 @@
 
   button:disabled {
     cursor: not-allowed;
+  }
+
+  ::placeholder {
+    color: var(--color-haze);
+    opacity: 1;
   }
 
   :focus-visible {
@@ -75,6 +84,25 @@
 
 @utility animate-fade {
   animation: fade 500ms ease-out;
+}
+
+/* Comes in from the left, stands still for a moment and leaves to the right. Hidden before and after that. */
+@keyframes wipe {
+  0% {
+    transform: translateX(-100%);
+  }
+  20%,
+  70% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@utility animate-wipe {
+  transform: translateX(100%);
+  animation: wipe 1300ms ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

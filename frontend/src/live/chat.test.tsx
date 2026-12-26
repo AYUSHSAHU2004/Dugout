@@ -51,14 +51,20 @@ function makeMessage(id: number, changes: Partial<ChatMessage> = {}): ChatMessag
 const makeMessages = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => makeMessage(from + i))
 
-type PageProps = { userId?: number; connections?: number; live?: ChatMessage[]; visible?: boolean }
+type PageProps = {
+  userId?: number
+  connections?: number
+  live?: ChatMessage[]
+  visible?: boolean
+  offline?: boolean
+}
 
-function Page({ userId, connections = 1, live = [], visible = true }: PageProps) {
+function Page({ userId, connections = 1, live = [], visible = true, offline = false }: PageProps) {
   const chat = useChat('demo', userId ? 'token' : undefined, userId, connections, live, visible, onExpired)
   return (
     <>
       <Tabs tabs={['Feed', 'Chat']} selected={visible ? 'Chat' : 'Feed'} unreadChat={chat.unread} onSelect={() => {}} />
-      {visible && <ChatPanel matchId="demo" chat={chat} userId={userId} />}
+      {visible && <ChatPanel matchId="demo" chat={chat} userId={userId} offline={offline} />}
     </>
   )
 }
@@ -187,6 +193,25 @@ test('the counter counts an emoji as one, and a text that is too long is not sen
   expect(posted).toEqual([])
 })
 
+test('offline the text stays in the field, and can be sent afterwards', async () => {
+  const update = await open({ userId: ME, offline: true })
+  await say('hello')
+  expect(posted).toEqual([])
+  expect(field().value).toBe('hello')
+  expect(screen.getByText('You are offline. Your text stays here.')).toBeTruthy()
+  await update({ offline: false })
+  fireEvent.submit(field().form!)
+  await settle()
+  expect(posted).toEqual(['hello'])
+})
+
+test('the reason why a message was refused belongs to the field', async () => {
+  postAnswer = () => Response.json({ error: 'MESSAGE_BLOCKED', message: 'Looks abusive.' }, { status: 422 })
+  await open()
+  await say('something rude')
+  expect(field().getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id)
+})
+
 test('an expired login is reported and the text is kept', async () => {
   postAnswer = () => Response.json({ error: 'UNAUTHORIZED', message: 'Log in.' }, { status: 401 })
   await open()
@@ -232,7 +257,7 @@ test('if more was missed than the server returns, the old part is dropped instea
 test('new messages do not move the list while the fan reads older ones', async () => {
   history = makeMessages(1, 20)
   const update = await open()
-  const list = screen.getByRole('log')
+  const list = screen.getByRole('list', { name: /Chat messages/ })
   Object.defineProperties(list, {
     scrollHeight: { value: 1000, configurable: true },
     clientHeight: { value: 300, configurable: true },

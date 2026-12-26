@@ -2,7 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit: the page may use the whole screen, and index.css keeps it clear of the notch.
+         interactive-widget: on Android the keyboard makes the page lower instead of covering it. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#1a2947" />
     <meta name="description" content="Never miss a ball. Live cricket scores, ball by ball." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

@@ -56,8 +56,10 @@ export default function AuthPage({ mode, onLogIn }: Props) {
       navigate(pathAfterLogin())
     } catch (e) {
       const { code, message } = e as ApiError
-      setErrors({ [FIELD_OF_CODE[code] ?? 'form']: message })
+      const field = FIELD_OF_CODE[code]
+      setErrors({ [field ?? 'form']: message })
       setBusy(false)
+      if (field) document.getElementById(field)?.focus()
     }
   }
 
@@ -126,7 +128,7 @@ function Input({ id, label, hint, error, onChange, ...input }: InputProps) {
         {...input}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error !== undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={[error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined}
         className={`mt-1.5 h-12 w-full rounded-lg border bg-panel px-3 text-base ${
           error ? 'border-2 border-ball' : 'border-haze'
         }`}
