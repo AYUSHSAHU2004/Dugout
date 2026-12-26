@@ -118,6 +118,9 @@ export type ChatMessage = {
   createdAt: string
 }
 
+/** grounded is false if the question was not answered. asOfSeq is the last ball the answer knows about. */
+export type AskAnswer = { answer: string; grounded: boolean; intent: string | null; asOfSeq: number }
+
 export type User = { id: number; email: string; name: string; role: 'fan' | 'admin' }
 
 export type Session = { token: string; user: User }

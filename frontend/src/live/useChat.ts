@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getChat, sendChat } from '../api'
 import type { ChatMessage } from '../types'
+import { useCountdown } from './useCountdown'
 
 const MAX_MESSAGES = 200
 const HISTORY_SIZE = 50 // How many messages the server returns at most.
@@ -46,8 +47,7 @@ export function useChat(
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // Why the last message was not sent.
-  const [waitUntil, setWaitUntil] = useState(0)
-  const [secondsLeft, setSecondsLeft] = useState(0)
+  const wait = useCountdown(() => setProblem(null))
   const firstLoad = useRef(true)
 
   // Once when the page is connected, and after every reconnect, for the messages missed in between.
@@ -82,24 +82,8 @@ export function useChat(
     if (visible) setReadUpTo((id) => Math.max(id, newestId))
   }, [visible, newestId])
 
-  // Counts down after a 429.
-  useEffect(() => {
-    if (waitUntil === 0) return
-    const update = () => {
-      const left = Math.ceil((waitUntil - Date.now()) / 1000)
-      setSecondsLeft(Math.max(0, left))
-      if (left <= 0) {
-        setWaitUntil(0)
-        setProblem(null)
-      }
-    }
-    update()
-    const timer = setInterval(update, 250)
-    return () => clearInterval(timer)
-  }, [waitUntil])
-
   const length = lengthOf(draft)
-  const canSend = length > 0 && length <= MAX_LENGTH && !sending && waitUntil === 0
+  const canSend = length > 0 && length <= MAX_LENGTH && !sending && !wait.active
 
   async function send() {
     if (!token || !canSend) return
@@ -114,7 +98,7 @@ export function useChat(
       const error = e as ApiError
       if (error.status === 401) onExpired()
       else setProblem(error.message)
-      if (error.status === 429) setWaitUntil(Date.now() + (error.retryAfter ?? 10) * 1000)
+      if (error.status === 429) wait.start(error.retryAfter ?? 10)
     } finally {
       setSending(false)
     }
@@ -123,13 +107,13 @@ export function useChat(
   function edit(text: string) {
     setDraft(text)
     // The old complaint was about the old text. A waiting time still counts for the new one.
-    if (waitUntil === 0) setProblem(null)
+    if (!wait.active) setProblem(null)
   }
 
   const unread = visible ? 0 : messages.filter((message) => message.id > readUpTo && message.userId !== userId).length
 
   return {
-    messages, loaded, loadError, unread, draft, length, canSend, sending, problem, secondsLeft,
+    messages, loaded, loadError, unread, draft, length, canSend, sending, problem, secondsLeft: wait.secondsLeft,
     edit, send, reload: () => setTries(tries + 1),
   }
 }

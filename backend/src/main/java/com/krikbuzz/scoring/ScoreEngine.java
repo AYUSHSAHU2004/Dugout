@@ -64,7 +64,9 @@ public final class ScoreEngine {
             return new MatchState(state.run(), 2, state.battingFirst(), state.battingSecond(),
                     state.firstInnings(), score, state.target(),
                     striker, nonStriker, state.bowler(),
-                    thisOver, state.nextBatter(), Phase.COMPLETE, resultText(state, score));
+                    thisOver, state.nextBatter(), Phase.COMPLETE,
+                    resultText(state.battingFirst().name(), state.battingSecond().name(),
+                            state.firstInnings().runs(), score.runs(), score.wickets()));
         }
 
         // 4. After a wicket, the next batter takes the place of the one who is out.
@@ -187,15 +189,14 @@ public final class ScoreEngine {
         };
     }
 
-    private static String resultText(MatchState state, InningsScore secondInnings) {
-        int firstRuns = state.firstInnings().runs();
-        if (secondInnings.runs() > firstRuns) {
-            return state.battingSecond().name() + " won by "
-                    + count(MAX_WICKETS - secondInnings.wickets(), "wicket");
+    /** Also used for the run before the current one, of which only the balls are stored. */
+    public static String resultText(String battingFirst, String battingSecond, int firstRuns,
+                                    int secondRuns, int secondWickets) {
+        if (secondRuns > firstRuns) {
+            return battingSecond + " won by " + count(MAX_WICKETS - secondWickets, "wicket");
         }
-        if (secondInnings.runs() < firstRuns) {
-            return state.battingFirst().name() + " won by "
-                    + count(firstRuns - secondInnings.runs(), "run");
+        if (secondRuns < firstRuns) {
+            return battingFirst + " won by " + count(firstRuns - secondRuns, "run");
         }
         return "Match tied";
     }

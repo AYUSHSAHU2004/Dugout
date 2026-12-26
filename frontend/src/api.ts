@@ -1,4 +1,5 @@
 import type {
+  AskAnswer,
   Ball,
   BallsResponse,
   Bucket,
@@ -99,6 +100,11 @@ export function getChat(matchId: string) {
 
 export function sendChat(matchId: string, text: string, token: string) {
   return post<ChatMessage>(`${matchPath(matchId)}/chat`, { text }, token)
+}
+
+/** Public. With a token, the limit of 10 questions a minute counts for the fan and not for the IP. */
+export function ask(matchId: string, question: string, token?: string) {
+  return post<AskAnswer>(`${matchPath(matchId)}/ask`, { question }, token)
 }
 
 export function simulate(matchId: string, count: number, token: string) {

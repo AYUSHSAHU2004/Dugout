@@ -3,12 +3,9 @@ package com.krikbuzz.moderation;
 import com.krikbuzz.llm.LlmRequest;
 import com.krikbuzz.llm.LlmService;
 import com.krikbuzz.llm.LlmUse;
+import com.krikbuzz.shared.Hash;
 import com.krikbuzz.shared.RedisGuard;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -59,7 +56,7 @@ public class Moderator {
         if (filter.isClearAbuse(normalized)) {
             return false;
         }
-        String key = "moderation:" + hash(normalized);
+        String key = "moderation:" + Hash.sha256(normalized);
         String remembered = guard.run(() -> redis.opsForValue().get(key), () -> null);
         if (remembered != null) {
             return Boolean.parseBoolean(remembered);
@@ -96,15 +93,5 @@ public class Moderator {
         }
         log.warn("The moderation answer was not usable.");
         return Optional.empty();
-    }
-
-    /** So that Redis never holds what somebody wrote. */
-    private static String hash(String text) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // Every Java has SHA-256.
-        }
     }
 }

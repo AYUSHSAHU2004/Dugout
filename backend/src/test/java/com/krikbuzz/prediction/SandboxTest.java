@@ -26,14 +26,14 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Bowls exactly the balls that a test asks for, in the sandbox match and through the real MatchService. */
-abstract class SandboxTest extends IntegrationTest {
+public abstract class SandboxTest extends IntegrationTest {
 
-    static final String SANDBOX = "sandbox";
+    protected static final String SANDBOX = "sandbox";
     static final Delivery DOT = runs(0);
     static final Delivery WIDE = new Delivery(0, 1, ExtraType.WIDE, null);
 
     @Autowired
-    MatchStore matches;
+    protected MatchStore matches;
 
     @Autowired
     PredictionStore predictions;
@@ -51,7 +51,7 @@ abstract class SandboxTest extends IntegrationTest {
     ApplicationEventPublisher events;
 
     @Autowired
-    JdbcTemplate jdbc;
+    protected JdbcTemplate jdbc;
 
     /** Every test begins with a complete match and no predictions, so the next ball starts a new run. */
     @BeforeEach
@@ -60,27 +60,27 @@ abstract class SandboxTest extends IntegrationTest {
         finishRun();
     }
 
-    void finishRun() {
+    protected void finishRun() {
         while (state().phase() != Phase.COMPLETE) {
             bowlWicket();
         }
     }
 
-    static Delivery runs(int runsBat) {
+    protected static Delivery runs(int runsBat) {
         return new Delivery(runsBat, 0, null, null);
     }
 
-    MatchState state() {
+    protected MatchState state() {
         return matches.find(SANDBOX).state();
     }
 
-    void bowl(Delivery... balls) {
+    protected void bowl(Delivery... balls) {
         for (Delivery ball : balls) {
             bowl(state -> ball);
         }
     }
 
-    void bowlWicket() {
+    protected void bowlWicket() {
         bowl(state -> new Delivery(0, 0, null, new Wicket(state.striker(), WicketKind.BOWLED, null)));
     }
 

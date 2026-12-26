@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A live cricket match centre: scoreboard, ball-by-ball feed, predictions with a leaderboard, and fan chat. All teams and players are invented. In the UI the app is called "Dugout".
+A live cricket match centre: scoreboard, ball-by-ball feed, predictions with a leaderboard, fan chat, and questions about the match. All teams and players are invented. In the UI the app is called "Dugout".
 
 - [BRIEF.md](BRIEF.md): the task
 - [PROGRESS.md](PROGRESS.md): what is done, all decisions, known issues, and an explanation of every phase
@@ -32,6 +32,20 @@ npm test
 ```
 
 No test ever calls a real AI provider.
+
+## Ask the match
+
+A fan types a question in English or Hinglish and gets an answer from the stored balls.
+
+**The AI never writes an answer, and never sees the score.** It only works out what the question means, by filling in a small form: `{"intent","player","team","innings","over"}`. The intent must be one of [20 fixed ones](backend/src/main/java/com/krikbuzz/ask/Intent.java). Our Java code then reads the match from the database and writes the sentence, so every number in an answer comes from the stored data.
+
+1. The usual questions, such as "Who is the top scorer?" or "kitne wicket gire", are understood by a [keyword router](backend/src/main/java/com/krikbuzz/ask/KeywordRouter.java) without any AI. It answers only if it knows every word of the question.
+2. Everything else goes to the model, with 4 seconds and at most 90 calls a day. Its form is checked field by field. A name counts only if the fan wrote it, and a form with anything extra is thrown away.
+3. If the AI is down, slow or over its budget, step 1 still works. Other questions get "I couldn't understand that right now".
+
+Predictions, betting, career records, other matches and chat are refused. A player who is not in this match is not guessed, and a name that fits two players leads to a question back.
+
+**What can still go wrong.** The model can misunderstand a question. Then the fan gets a true answer to another question, never a made-up one. Every answer therefore says what it is about, for example "in innings 1" and "As of 12.4 overs, innings 2".
 
 ## AI commentary
 

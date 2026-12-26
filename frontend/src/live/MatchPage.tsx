@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import ErrorBox from '../ErrorBox'
 import { Link } from '../router'
 import type { Session } from '../types'
+import AskPanel from './AskPanel'
 import BowlPanel from './BowlPanel'
 import ChatPanel from './ChatPanel'
-import ComingSoon from './ComingSoon'
 import Feed from './Feed'
 import Leaderboard from './Leaderboard'
 import PredictPanel from './PredictPanel'
@@ -13,6 +13,7 @@ import Scorecard from './Scorecard'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
 import { sameOver } from './ballText'
+import { useAsk } from './useAsk'
 import { useChat } from './useChat'
 import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
@@ -36,6 +37,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const userId = session?.user.id
   const chatVisible = chosenTab === 'Chat'
   const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
+  const ask = useAsk(matchId, session?.token)
   const header = useHeaderHeight(live.details !== null)
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
@@ -93,7 +95,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
       </>
     ),
     Chat: <ChatPanel matchId={matchId} chat={chat} userId={userId} />,
-    Ask: <ComingSoon tab="Ask" />,
+    Ask: <AskPanel ask={ask} />,
   }
 
   const tabBar = <Tabs tabs={tabs} selected={tab} unreadChat={chat.unread} onSelect={selectTab} />

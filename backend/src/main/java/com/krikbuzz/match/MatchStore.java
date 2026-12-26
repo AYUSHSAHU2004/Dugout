@@ -93,6 +93,23 @@ public class MatchStore {
                 """, this::readBall, matchId, since, latest);
     }
 
+    /** The balls of one run up to and including the seq latest, oldest first. */
+    public List<Ball> findBallsOfRun(String matchId, int run, long latest) {
+        return jdbc.query("""
+                SELECT payload, commentary, created_at FROM balls
+                WHERE match_id = ? AND run = ? AND seq <= ? ORDER BY seq
+                """, this::readBall, matchId, run, latest);
+    }
+
+    /** null if there is no such run, or if its balls are already deleted. */
+    public Ball findLastBallOfRun(String matchId, int run) {
+        List<Ball> balls = jdbc.query("""
+                SELECT payload, commentary, created_at FROM balls
+                WHERE match_id = ? AND run = ? ORDER BY seq DESC LIMIT 1
+                """, this::readBall, matchId, run);
+        return balls.isEmpty() ? null : balls.getFirst();
+    }
+
     /** 0 if the match has no balls yet. */
     public long oldestSeq(String matchId) {
         return jdbc.queryForObject("SELECT coalesce(min(seq), 0) FROM balls WHERE match_id = ?", Long.class, matchId);
