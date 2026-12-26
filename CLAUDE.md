@@ -29,6 +29,7 @@ Solo build with a hard deadline. Read BRIEF.md and PROGRESS.md before starting a
 - GitHub Actions builds the image and pushes it to GHCR. The server only pulls, with scripts/deploy.sh.
 - Redis is only a cache and a counter. Nothing permanent may live only there.
 - The fan's IP comes only from X-Real-IP, which Caddy sets and overwrites. Never trust another IP header.
+- Every test on the live link must clean up after itself. Test accounts use the email <test>-<13 digits>-<n>@example.com. Afterwards run scripts/clean-test-data.sh (it only lists), then again with --delete, and check that nothing is left. Touch no other account.
 - Never delete a volume, a database or a backup without asking me. Work only on this server.
 - Never print, log or commit a secret. They are in .env on the server (chmod 600), made by scripts/make-env.sh.
 

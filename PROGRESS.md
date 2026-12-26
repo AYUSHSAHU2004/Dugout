@@ -159,6 +159,7 @@ Step 2: the move from Render to our own server. render.yaml and the settings for
 - Without a database password, JWT secret, admin login or domain, Compose refuses to start. Without an AI key it starts, because the app has fallbacks.
 - While the app restarts, Caddy holds new requests for up to 30 seconds instead of failing them at once.
 
+- Tests on the live link clean up after themselves with scripts/clean-test-data.sh. It finds test accounts by their email, <test>-<13 digits>-<n>@example.com, and shows them first. On 27 Dec it removed 92 accounts, 152 predictions and 565 chat messages of the first live checks, after a backup (backups/before-cleanup-20261227.dump on the server, which the nightly backup does not delete).
 - HTTP/3 is off in Caddy, because it needs UDP and the firewall opens only TCP.
 - The first push of the image to GHCR failed. The same job worked when it was run again. The reason was not found, because the log was not read.
 
@@ -398,7 +399,6 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 - Phase 6: one server. If it or its disk is lost, the site and the backups are gone. Copy a backup to another computer now and then.
 - Phase 6: a deploy stops demo for about 14 seconds, which breaks the rule of one ball every 3 seconds for that time. So do not deploy while somebody tests the site.
 - Phase 6: the address 52.66.78.63 changes if the server is stopped and started in the AWS console, unless it is an Elastic IP. A reboot is fine.
-- Phase 6: the live checks left 92 test accounts ("Load 1", "Asha Test"), their predictions and 565 chat messages in the live database. They show in the leaderboard and the chat.
 - Phase 6: any open page uses the 90 live commentary lines of a day in about 40 minutes. The live checks used about 35 of them, so on 27 Dec there are fewer.
 
 - Phase 11: the LLM can misunderstand a question. Then the answer is true but belongs to another question. That is why every answer says what it covers.

@@ -1,5 +1,5 @@
 // Many users ask questions at the same time. Run it next to loadtest.js to see whether that slows down the live
-// feed. It creates real accounts, so think before using it against the live site.
+// feed. It creates real accounts, so after a run against the live site, remove them with scripts/clean-test-data.sh.
 //
 //   node ask.js <url> [users=20] [seconds=60]
 //

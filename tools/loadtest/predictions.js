@@ -1,5 +1,5 @@
 // Many users predict the same over in the same moment. Run it next to loadtest.js to see whether that
-// slows down the live feed. It creates real accounts, so think before using it against the live site.
+// slows down the live feed. It creates real accounts, so after a run against the live site, remove them with scripts/clean-test-data.sh.
 //
 //   node predictions.js <url> [users=50] [rounds=3]
 //

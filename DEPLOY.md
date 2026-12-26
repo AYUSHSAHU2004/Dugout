@@ -111,6 +111,17 @@ docker compose -f docker-compose.prod.yml logs -f app
 docker stats
 ```
 
+## Clean up after a test on the live link
+
+The scripts in `tools/loadtest` make accounts, predictions and chat messages. After every test, on the server:
+
+```
+bash ~/dugout/scripts/clean-test-data.sh
+bash ~/dugout/scripts/clean-test-data.sh --delete
+```
+
+The first line only shows what would be deleted, and the second deletes it. Only fans with an email like `chat-1798309194118-7@example.com` match, so real accounts and the admin are never touched. An open page shows the old leaderboard until the next over ends.
+
 ## How full the server is
 
 Measured on the live server with 50 connected fans. Memory is the highest value of all test runs. CPU is the average while 20 users chat and 20 ask questions. The peak of 44% is from a run with only the 50 fans.

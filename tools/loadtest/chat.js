@@ -1,5 +1,5 @@
 // Many users chat at the same time. Run it next to loadtest.js to see whether chat slows down the live feed.
-// It creates real accounts and messages, so think before using it against the live site.
+// It creates real accounts and messages, so after a run against the live site, remove them with scripts/clean-test-data.sh.
 //
 //   node chat.js <url> [users=20] [seconds=60]
 //

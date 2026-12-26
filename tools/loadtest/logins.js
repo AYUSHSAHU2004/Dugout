@@ -1,5 +1,5 @@
 // Many users sign up and then log in. Run it next to loadtest.js to see whether logins slow down the live feed.
-// It creates real accounts, so think before using it against the live site.
+// It creates real accounts, so after a run against the live site, remove them with scripts/clean-test-data.sh.
 //
 //   node logins.js <url> [users=50] [spreadSeconds=0]
 //
