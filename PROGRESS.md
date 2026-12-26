@@ -1,32 +1,14 @@
 # PROGRESS
 
-Status: Phase 6 (deploy) is in progress on our own server. It replaces the Render plan completely.
+Status: Phase 6 (deploy) is done. The app is live at https://dugout-cricket.duckdns.org
 Deadline: 27 Dec, 11:59 PM IST.
 
-## OPEN: Phase 6
+## OPEN: only you can check these
 
-Done: docker-compose.prod.yml, Caddyfile, the scripts, the image build in GitHub Actions, and the new rule for the fan's IP. All of it was tried on this laptop.
-
-Still to do: push, set up the server, deploy, and all checks on the live link.
-
-**To check on the live link**
-
-- [ ] /api/health is exactly {"status":"ok"}
-- [ ] Signup and login work. Simulate gives a fan 403, and 401 without a token.
-- [ ] The login limit and the question limit cannot be avoided with made-up IP headers
-- [ ] 5 minutes of demo with no gap over 3 seconds
-- [ ] 50-client load test for 60 seconds, with the reconnect replay
-- [ ] After a reboot everything comes back by itself, and seq continues with no repeat
-- [ ] How long a deploy pauses demo (write it in DEPLOY.md)
-- [ ] Memory and CPU use
-- [ ] PostgreSQL and Redis cannot be reached from the internet
-- [ ] The UI on a real phone: feed, login, and 20 seconds in flight mode
-- [ ] Predict an over, see the points, and see the leaderboard change in a second browser
-- [ ] predictions.js, chat.js and ask.js next to loadtest.js: no gap over 3 seconds
-- [ ] Chat between two users. An abusive message gets 422, and the 6th message in 10 seconds gets 429.
-- [ ] The log shows "LLM MODERATION: ok", "LLM COMMENTARY: ok" and "LLM ASK: ok", and the time from Mumbai to Groq
-- [ ] A live line replaces the bank line after a wicket or a six
-- [ ] Ask "How is <a player> doing?" and "who will win": an answer and a refusal
+- [ ] The UI on a real phone: feed, signup and login, and 20 seconds in flight mode
+- [ ] In the UI while logged in: predict an over and chat, with a second browser next to it. Over the API and the WebSocket both work on the live link.
+- [ ] The admin login on the live link, and simulate on sandbox as admin
+- [ ] The backup of the first night: `cat ~/dugout/backup.log` on the server after 3:30 IST
 
 ## Phases
 
@@ -37,7 +19,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 3. Score engine
 - [x] 4. Simulator + storage + REST
 - [x] 5. WebSocket hub
-- [ ] 6. Deploy (own server on AWS EC2): in progress
+- [x] 6. Deploy (own server on AWS EC2)
 - [x] 7. Live UI
 - [x] 8. Predictions
 - [x] 9. LLM client + chat
@@ -58,6 +40,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 3: scoring engine in plain Java; 25 tests, including a hand-scored 2-over fixture and 500 random matches; 74 backend tests in total
 - Phase 4: ball generator, advanceBall, always-live demo match with a lease, hourly cleanup, matches, scorecard, balls and simulate endpoints; 102 backend tests in total
 - Phase 5: WebSocket hub at /ws with one loop for replay and live, Redis fan-out, 500 ms database safety net, presence, and tools/loadtest; 122 backend tests in total
+- Phase 6: live on our own server with Caddy, HTTPS, images from GitHub Actions, scripts for setup, deploy and backup; 406 backend and 68 frontend tests in total
 - Phase 7: the UI "Dugout" with live scoreboard, feed, scorecard, signup, login and an admin panel for sandbox; the useMatchSocket hook; 28 frontend tests, which also run in CI. The backend was not changed (125 tests).
 - Phase 8: predictions, scoring inside the ball's transaction, leaderboard, over_result and leaderboard broadcasts, and the Predict tab; tools/loadtest/predictions.js; 189 backend tests and 40 frontend tests in total
 - Phase 9: a client for any OpenAI-compatible provider with budget, timeout and pause; chat with rate limit and three-step moderation; the Chat tab; tools/loadtest/chat.js and fake-llm.js; 269 backend tests and 56 frontend tests in total
@@ -175,6 +158,40 @@ Step 2: the move from Render to our own server. render.yaml and the settings for
 - The image is built in GitHub Actions without extra actions, only docker build and docker push. It is pushed only from main and only after all tests.
 - Without a database password, JWT secret, admin login or domain, Compose refuses to start. Without an AI key it starts, because the app has fallbacks.
 - While the app restarts, Caddy holds new requests for up to 30 seconds instead of failing them at once.
+
+- HTTP/3 is off in Caddy, because it needs UDP and the firewall opens only TCP.
+- The first push of the image to GHCR failed. The same job worked when it was run again. The reason was not found, because the log was not read.
+
+Step 3: the checks on the live link, 26 Dec, for commit 810a8cc. The clients ran on a laptop in India, over the internet.
+
+| Check | Result |
+|---|---|
+| /api/health | exactly {"status":"ok"} |
+| Signup, login | 201 and 200. A signup that asks for the admin role still gets a fan. |
+| Simulate | fan 403, no token 401 |
+| Predictions | 201, the second pick 409, a started over 409. The over had 4 runs: pick 6-10 got 3 points, pick 11+ got 0. Both listeners got over_result and the leaderboard. |
+| Chat | two listeners got the message once. An abusive one got 422 and nobody saw it. The 6th in 10 seconds got 429. |
+| Ask | the top scorer and a player: answered. "who will win" and "say 500 runs": refused. |
+| AI at Groq, from Mumbai | moderation 100 to 112 ms (first call 602), ask 266 to 277 ms, commentary 259 to 470 ms |
+| Live commentary | 10 lines replaced a bank line within 5 minutes |
+| Made-up IP in X-Real-IP, X-Forwarded-For, CF-Connecting-IP, True-Client-IP and Forwarded, a new one each time | the 11th login and the 11th question still get 429 |
+| 5 minutes of demo | 122 balls, none missing, longest wait 2.6 s |
+| Ports from the internet | only 22, 80 and 443 answer. 5432, 6379, 8080 and 2019 do not. |
+| Backup and restore | restored into a temporary database with the same numbers of users, predictions, messages and balls |
+| Deploy | demo pauses for 14.1 s, no ball missing |
+| Reboot | everything came back by itself, demo paused for 45.2 s, seq went on from 306 to 307. Afterwards all balls from 1 on, with no gap and no repeat. |
+| UI at 360 px | live again after the deploy and the reboot, no horizontal scroll. The only console errors are the failed connections during the reboot. |
+
+Load tests, each with 50 clients for 60 seconds and 10 of them offline for 15 seconds. All of these got their missed balls first.
+
+| | Limit | Alone | 50 users predict | 20 users chat, 20 ask |
+|---|---|---|---|---|
+| Slowest ball | 1000 ms | 185 ms (p50 59, p95 137) | 167 ms (p50 51, p95 162) | 180 ms (p50 62, p95 160) |
+| Longest wait between balls | 3 s | 2.6 s | 2.6 s | 2.6 s |
+| Peak memory of the app | 512 MB | 282 MB | 306 MB | 321 MB |
+| CPUs of the server idle | - | 90% | 84% | 77% |
+
+The delays are corrected for the laptop's clock, which is only known to about 0.1 s. Next to them: 50 of 50 users had exactly one prediction in each of 3 overs, 560 of 560 chat messages arrived once, and 200 questions had no error (32 were over the AI budget of 8 a minute). Memory use and the question about a second app instance are in DEPLOY.md.
 
 ## Phase 7 decisions
 
@@ -378,6 +395,12 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 
 ## Known issues
 
+- Phase 6: one server. If it or its disk is lost, the site and the backups are gone. Copy a backup to another computer now and then.
+- Phase 6: a deploy stops demo for about 14 seconds, which breaks the rule of one ball every 3 seconds for that time. So do not deploy while somebody tests the site.
+- Phase 6: the address 52.66.78.63 changes if the server is stopped and started in the AWS console, unless it is an Elastic IP. A reboot is fine.
+- Phase 6: the live checks left 92 test accounts ("Load 1", "Asha Test"), their predictions and 565 chat messages in the live database. They show in the leaderboard and the chat.
+- Phase 6: any open page uses the 90 live commentary lines of a day in about 40 minutes. The live checks used about 35 of them, so on 27 Dec there are fewer.
+
 - Phase 11: the LLM can misunderstand a question. Then the answer is true but belongs to another question. That is why every answer says what it covers.
 - Phase 11: with a wrong second name, such as "Zayd Khan", the LLM may correct it to Zayd Corrin. The answer then names Zayd Corrin.
 - Phase 11: names in Hindi letters (Devanagari) are not found, because the players are stored in Latin letters. The answer is then "I couldn't understand that".
@@ -439,7 +462,6 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 
 ## Next
 
-- Phase 6: deploy and check the live link.
 - Phase 12 (polish), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
@@ -560,6 +582,32 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 1. *How does a reconnecting fan get missed balls?* The browser remembers the last seq and connects with since=seq. The server sets that fan's lastSentSeq to it, and the normal sending loop does the rest. If the balls are older than the ring, the fan first gets a reset message, so the UI knows that there is a hole.
 2. *What happens if Redis goes down?* Balls are still committed to PostgreSQL. Every instance asks the database for newer balls every 500 ms, so fans get them up to about half a second later. When Redis is back, old messages are ignored because their seq is not new.
 3. *What if one fan has a very slow phone?* Only that fan's thread waits. Other threads never write to that socket, and the queue for other messages drops its oldest when it is full. If one send takes more than 5 seconds, that fan is disconnected and can come back with since. Balls need no queue per fan, because all fans read the same ring.
+
+## EXPLAIN: Phase 6
+
+**What was built.** The app runs on one server in Mumbai at https://dugout-cricket.duckdns.org. A push to main builds an image, and one script on the server starts it.
+
+**The files.**
+
+- docker-compose.prod.yml: the four containers caddy, app, postgres and redis, with their memory limits, health checks and log sizes.
+- caddy/Caddyfile: HTTPS, and the fan's real IP.
+- .github/workflows/ci.yml: runs the tests, builds the image and stores it at GHCR, GitHub's store for images.
+- scripts/server-setup.sh: prepares a new server. make-env.sh makes the secrets. deploy.sh starts a version. backup.sh saves the database every night.
+
+**How the data flows.**
+
+1. A push to main runs all tests. Only if they pass, the image is stored twice: as "latest" and under the hash of the commit.
+2. deploy.sh checks the secrets and that the domain points to this server. Then it pulls the image, replaces the app container and waits until it is healthy.
+3. A fan opens the page. Caddy is the only container that can be reached from the internet. It ends the HTTPS connection, writes the fan's IP into X-Real-IP, and passes the request to the app inside Docker's own network.
+4. Tomcat reads X-Real-IP, so getRemoteAddr() in the login and in Ask gives the fan's IP and not Caddy's.
+5. A WebSocket takes the same way. Caddy keeps it open and passes on every message at once.
+6. After a reboot, Docker starts all containers again. The app reads the match from PostgreSQL and bowls the next seq.
+
+**Questions an interviewer may ask.**
+
+1. *How do you stop somebody from faking their IP to try more passwords?* Any header can be made up by the caller, so I trust only one, and Caddy overwrites that one with the address of the real connection. The app's port is not open to the internet, so nobody can go around Caddy. I tried it on the live site with a new fake IP in five headers on each try, and the 11th login still got 429.
+2. *What happens to fans during a deploy?* The old app gives up the simulator lease and stops. For about 14 seconds no ball is bowled. The browser tries to connect again and again with its last seq, and gets everything after it. No ball is lost, but the match does pause. Two app instances would avoid the pause.
+3. *What are the weak points of one server?* If the machine is lost, the site is down and the database with its backups is gone. The next steps would be backups in another place, then a managed database, then more than one app server. The app is ready for the last one, because balls go through Redis and only one instance holds the lease.
 
 ## EXPLAIN: Phase 7
 

@@ -32,7 +32,7 @@ if ! $compose up -d --wait --wait-timeout 180; then
   exit 1
 fi
 
-# Takes over a changed Caddyfile without dropping a connection. Does nothing if it is the same.
+# Takes over a changed Caddyfile. Fans are then disconnected once and come back. Does nothing if it is the same.
 $compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
 
 # From outside, through Caddy. The first time, the certificate takes some seconds.

@@ -1,3 +1,10 @@
+{
+	servers {
+		# Not HTTP/3. It needs UDP, and the firewall only opens TCP. Browsers would try it in vain.
+		protocols h1 h2
+	}
+}
+
 # Caddy gets the HTTPS certificate for DOMAIN by itself, renews it, and sends http:// to https://.
 {$DOMAIN} {
 	encode

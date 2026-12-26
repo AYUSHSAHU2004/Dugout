@@ -1,6 +1,6 @@
 # Deploy
 
-The live site runs on one server, an AWS EC2 instance in Mumbai: Ubuntu 24.04, 2 CPUs, 2 GB memory, 20 GB disk. Four containers run there, described in [docker-compose.prod.yml](docker-compose.prod.yml).
+The live site runs on one server, an AWS EC2 instance (t3a.small) in Mumbai: Ubuntu 24.04, 2 CPUs, 2 GB memory, 20 GB disk. Four containers run there, described in [docker-compose.prod.yml](docker-compose.prod.yml).
 
 | Container | What it is | Memory limit |
 |---|---|---|
@@ -13,7 +13,9 @@ The live site runs on one server, an AWS EC2 instance in Mumbai: Ubuntu 24.04, 2
 |---|---|
 | Live URL | https://dugout-cricket.duckdns.org |
 | Server | `ubuntu@52.66.78.63`, folder `~/dugout` |
-| Pause in the demo match during a deploy | not measured yet |
+| Live since | 26 Dec 2026, 23:41 IST |
+| Pause in the demo match during a deploy | 14 seconds. The deploy itself takes about 25 seconds. |
+| Pause during a reboot of the server | 45 seconds. Everything starts again by itself. |
 
 GitHub Actions builds the image and stores it at `ghcr.io/ayushsahu2004/dugout`. The server never builds anything. It only pulls.
 
@@ -67,7 +69,7 @@ ssh -i $HOME\keys\dugout.pem ubuntu@52.66.78.63 "grep ^ADMIN_ dugout/.env"
 
 `deploy.sh` stops before it changes anything if a secret is missing or if the domain does not point to the server. Then it pulls the image, replaces what has changed, waits until all containers are healthy, asks the live link for `/api/health`, and prints the status.
 
-The app stops and starts again, so no balls are bowled in between. Fans lose the connection and come back by themselves with their last seq. The match goes on with the next seq.
+The app stops and starts again, so no balls are bowled for about 14 seconds. Fans lose the connection and come back by themselves with their last seq. The match goes on with the next seq. If the Caddyfile changed too, fans are disconnected a second time.
 
 **Go back to an earlier version:** `bash ~/dugout/scripts/deploy.sh <full commit hash>`. Every commit on `main` that passed the tests has an image. This does not undo database changes.
 
@@ -108,6 +110,22 @@ docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f app
 docker stats
 ```
+
+## How full the server is
+
+Measured on the live server with 50 connected fans. Memory is the highest value of all test runs. CPU is the average while 20 users chat and 20 ask questions. The peak of 44% is from a run with only the 50 fans.
+
+| | Memory | CPU (100% = one of the 2) |
+|---|---|---|
+| app | 321 of 512 MB | 20% on average, short peaks of 44% |
+| postgres | 72 of 384 MB | 4% |
+| caddy | 71 of 128 MB | 6% |
+| redis | 36 of 128 MB | 2% |
+| Whole server | about 970 of 1911 MB still available | 77% idle |
+
+**Would a second app instance fit?** By these numbers yes, but it was not tried. It would need about 320 MB more, and about 650 MB would stay free. It is not comfortable: if every container used its full limit at the same time, the memory would not be enough, and the server would start to swap. A second instance would survive a crash of the first and could make deploys without a pause. It would not survive the loss of the server, because everything is on this one machine.
+
+This server type may use only about 20% of its CPUs all the time. More than that uses up credits, and with much more load for hours it gets slower or costs extra. The normal load is well below that.
 
 ## The fan's IP address
 
