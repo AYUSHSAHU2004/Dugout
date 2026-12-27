@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed.
+Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is finished, but not committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -20,6 +20,7 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] The free space on the server: `df -h /`. It could not be checked from here.
 - [ ] The first deploy with two instances: afterwards `docker stats` and `free -m` (DEPLOY.md, "Two app instances", says when to go back to one). To measure the pause, let `two-instances.js` run on your computer during the deploy. Nothing about two instances was measured on the server yet.
 - [ ] The charts on a real phone
+- [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
 
 ## Phases
 
@@ -64,6 +65,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 13 Part A: innings summary with 3 highlights, checked AI sentences, GET /summary, the innings_summary message, and the card in the feed; 530 backend, 111 frontend and 25 browser tests in total
 - Match charts: runs in each over and total runs, in the Scorecard tab, with the new public endpoint GET /api/matches/{id}/overs
 - Phase 13 Part B: two app instances behind Caddy, presence as the total of both, a takeover without a pause after a clean stop, a deploy that replaces one instance after the other, and tools/loadtest/two-instances.js; 544 backend, 123 frontend and 27 browser tests in total, with the charts
+- "Catch me up": a card above the feed for a fan who missed 6 or more balls. Only the frontend was changed.
 
 ## Decisions
 
@@ -676,8 +678,31 @@ The first version had an open problem: ask.test.tsx did not finish within 2 minu
 
 The tests found one mistake: a screen reader would have read the button as "Speakyour question".
 
+## Catch me up decisions
+
+- "Away" means that the page is closed, hidden, or without a connection. So balls that arrive while the tab is hidden count as missed too, although the connection was fine.
+- The last ball on the screen is saved in localStorage with every ball, only while the page is visible. The match saved in IndexedDB could not be used for this, because it is also saved while the tab is hidden.
+- When the app is opened again, the first request asks for all balls after that last one, and not only for the newest 60. After 2 hours away that is one answer with up to 3000 balls. It is the same GET /balls as before.
+- The page now keeps up to 3000 balls in memory and not 600, because all missed ones are needed for the sum. The feed still draws at most 300 rows.
+- The card is about a gap, not about the reset message: if the balls on the page do not follow directly after the last one seen, some are missing, and the card shows only the current score.
+- The scores are called "When you left" and "When you came back" and not "then" and "now", because the match goes on while the card is open.
+- If the connection breaks again before all missed balls are there, it goes on counting from the first break. A second break of fewer than 6 balls leaves the card as it is, and a longer one replaces it.
+- "Show missed balls" also closes the card. A card that disappears later, above the text the fan is reading, would move the text.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Backend | 543 of 544. RateLimiterTest.theWindowSlides failed: Redis said 627 ms and the test allows 600. This is the known clock problem of Docker on this laptop (see "Phase 14 Part B decisions"). No backend file was changed. |
+| Frontend | 138 of 138, 15 of them new |
+| Playwright, phone and desktop | 29 of 29, 2 of them new: the numbers of the card against the server after 18 seconds offline, and width, axe and keyboard at 320 px |
+| In Chrome at 320 and 360 px | the same innings, a new innings, a new match and a long time away. At 1280 px only a new match. No sideways scroll. |
+
 ## Known issues
 
+- Catch me up: two short breaks one after the other, for example 4 balls each, show no card. Each of them alone is too short.
+- Catch me up: on a phone, if another tab is open when the fan comes back, the card waits in the Feed tab until that is opened, also if that is much later. Screen readers hear it at once.
+- Catch me up: if the app was closed from a hidden tab and is then opened without a network, the saved balls can start after the last one seen. Then the card says "You were away a long time", also after a few minutes.
 - Phase 13: the check of AI sentences looks for facts, not for meaning or style. A sentence can be stiff, or say that the scoring got faster when it got slower.
 - Phase 13: if storing a summary fails, for example because the database is down for a moment, it is tried again after the first over of the next innings and at the next start of the app.
 - Phase 13: two instances were tested only on this laptop. On the server, memory is the thing to watch: with 200 fans an instance came within 43 MB of its 400 MB.
@@ -695,7 +720,7 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 - Phase 14: chat, picks and leaderboard are not saved, so they are empty offline.
 - Phase 14: with a very slow network the saved match appears after 3 to 6 seconds, because the page and the match each wait up to 3 seconds.
 - Phase 14: if the server's database is replaced and has already passed the saved seq, old saved balls stay in the feed above the new ones. That cannot happen on the live server as long as its database stays.
-- Phase 14: fans who are away for 2 hours or less get all missed balls over the WebSocket, up to 3000, but the page keeps only the newest 600.
+- Phase 14: fans who are away for 2 hours or less get all missed balls over the WebSocket, up to 3000, but and since the "Catch me up" card the page keeps them all (before, only the newest 600).
 - Phase 12: a new ball at the top pushes the feed down, as it should. Lighthouse counts that as layout shift if a ball arrives while it measures (0 to 0.12 between runs).
 - Phase 12: the keyboard was only imitated, by making the window lower. An iPhone keyboard covers the page without making it lower, and that could not be tried here.
 - Phase 12: with 15 live lines an hour, the 90 of a day last for 6 hours of watching. If somebody leaves the page open for longer, only the bank is left until older calls are more than a day old.
@@ -1127,3 +1152,24 @@ Without the lock, the prediction could read "not started", then the ball could b
 5. SentenceCheck crosses out the facts in each answer. If a fact was missing, or if a digit, a number word or a name is left, our sentence is used.
 6. The summary is inserted. If the row was already there, it stops here. Otherwise it goes to all fans as innings_summary, through Redis like the chat.
 7. The UI puts the card above the ball afterSeq. After a reconnect it asks GET /summary, so a missed card appears too.
+
+## EXPLAIN: Catch me up
+
+**What was built.** Whoever comes back after 6 or more balls gets a card with what happened in the meantime. It is made in the browser from balls that were already sent.
+
+**The files**, all in frontend/src/live:
+
+- lastSeen.ts: saves and loads the last ball that was on the screen.
+- useCatchUp.ts: knows when the fan is away and when they are back.
+- catchUp.ts: adds up the missed balls and makes the words. Plain functions without React.
+- CatchUpCard.tsx: draws the card and closes it after 30 seconds.
+- Feed.tsx: puts the card above the balls and scrolls to the first missed one.
+
+**How the data flows.**
+
+1. While the page is visible and live, every new ball is saved as "last seen".
+2. The connection breaks, the tab is hidden, or the app is closed. From now on nothing is saved.
+3. The fan is back. useMatchSocket gets the missed balls as before. Only after the last one the status is "live" again.
+4. useCatchUp sees "live" and "visible" after a time away, and calls catchUpOf(last seen, balls).
+5. catchUpOf takes all balls with a higher seq. Fewer than 6: no card. A hole after the last seen ball: only the current score. Otherwise it starts a new sum whenever the run or the innings of a ball is another one.
+6. The feed shows the card, and a hidden element with role="status" gets the same as one text. That text does not change any more, so it is read out once.

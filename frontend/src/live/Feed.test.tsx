@@ -48,7 +48,7 @@ test('an over that is only partly loaded has no total', () => {
 })
 
 test('at most 300 rows are drawn', () => {
-  render(<Feed balls={makeBalls(600)} summaries={[]} skipped={false} />)
+  render(<Feed balls={makeBalls(600)} summaries={[]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   expect(screen.getAllByRole('listitem')).toHaveLength(300)
 })
 
@@ -56,7 +56,7 @@ test('the plain result comes first and the AI line below it, outside of any live
   const six = makeBall(1, { runsBat: 6, runs: 6, zone: 'long-on', commentary: 'That is a huge six.' })
   const out = makeBall(2, { wicket: { playerOut: 'A1', kind: 'caught', fielder: 'B3' }, commentary: 'Safe hands.' })
   const plain = makeBall(3, { commentary: null })
-  const { rerender } = render(<Feed balls={[six, out, plain]} summaries={[]} skipped={false} />)
+  const { rerender } = render(<Feed balls={[six, out, plain]} summaries={[]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   const text = (seq: number) => document.querySelector(`[data-seq="${seq}"]`)!.textContent!
   expect(text(1)).toMatch(/SIX, long-on.*That is a huge six\./)
   // The facts of a wicket do not depend on the AI line.
@@ -64,7 +64,7 @@ test('the plain result comes first and the AI line below it, outside of any live
   expect(text(3)).toContain('Push, covers')
   expect(screen.getByText('Safe hands.').closest('[aria-live], [role=status], [role=log], [role=alert]')).toBeNull()
 
-  rerender(<Feed balls={[{ ...six, commentary: 'Gone, all the way.' }, out, plain]} summaries={[]} skipped={false} />)
+  rerender(<Feed balls={[{ ...six, commentary: 'Gone, all the way.' }, out, plain]} summaries={[]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   expect(text(1)).toContain('Gone, all the way.')
   expect(text(1)).not.toContain('huge')
 })
@@ -72,9 +72,9 @@ test('the plain result comes first and the AI line below it, outside of any live
 test('new balls wait behind a button while the fan reads further down', () => {
   const balls = makeBalls(13)
   const shown = () => document.querySelectorAll('[data-seq]').length
-  const { rerender } = render(<Feed balls={balls.slice(0, 10)} summaries={[]} skipped={false} />)
+  const { rerender } = render(<Feed balls={balls.slice(0, 10)} summaries={[]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   scrollPage(500)
-  rerender(<Feed balls={balls} summaries={[]} skipped={false} />)
+  rerender(<Feed balls={balls} summaries={[]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   expect(shown()).toBe(10)
 
   fireEvent.click(screen.getByRole('button', { name: '3 new balls' }))
@@ -83,7 +83,7 @@ test('new balls wait behind a button while the fan reads further down', () => {
 })
 
 test('the card shows the score, the outcome and all three highlights', () => {
-  render(<Feed balls={makeBalls(6)} summaries={[makeSummary(6)]} skipped={false} />)
+  render(<Feed balls={makeBalls(6)} summaries={[makeSummary(6)]} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />)
   const card = screen.getByTestId('innings-summary').textContent
   expect(card).toMatch(/Innings 1 summary.*Team A150\/7 \(20\.0\).*Team B need 151 to win/)
   expect(card).toMatch(/Top batterA1 made 45 runs.*Best bowlerB7 was superb.*Best overOver 5 brought 14 runs/)
@@ -91,7 +91,7 @@ test('the card shows the score, the outcome and all three highlights', () => {
 
 test('a summary that arrives while the fan reads further down waits, and one that is shown stays', () => {
   const balls = makeBalls(12)
-  const draw = (seqs: number[]) => <Feed balls={balls} summaries={seqs.map(makeSummary)} skipped={false} />
+  const draw = (seqs: number[]) => <Feed balls={balls} summaries={seqs.map(makeSummary)} skipped={false} catchUp={null} onCloseCatchUp={() => {}} />
   const { rerender } = render(draw([6]))
   scrollPage(500)
   rerender(draw([6, 12]))

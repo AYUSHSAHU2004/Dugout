@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Ball, InningsSummary } from '../types'
 import BallMark from './BallMark'
+import CatchUpCard from './CatchUpCard'
 import SummaryCard from './SummaryCard'
 import { detailOf, endsOver, headlineOf, kindOf, sameOver } from './ballText'
+import type { CatchUp } from './catchUp'
 
 const MAX_ROWS = 300
 const SCROLLED_DOWN_PX = 100
@@ -38,15 +41,25 @@ function runsInOver(balls: Ball[], last: Ball): number | null {
   return over.reduce((sum, ball) => sum + ball.runs, 0)
 }
 
-type Props = { balls: Ball[]; summaries: InningsSummary[]; skipped: boolean }
+type Props = {
+  balls: Ball[]
+  summaries: InningsSummary[]
+  skipped: boolean
+  catchUp: CatchUp | null
+  onCloseCatchUp: () => void
+}
 
-export default function Feed({ balls, summaries, skipped }: Props) {
+export default function Feed({ balls, summaries, skipped, catchUp, onCloseCatchUp }: Props) {
   // While the fan reads further down, balls after this seq wait behind a button. null = show everything.
   const [shownUpTo, setShownUpTo] = useState<number | null>(null)
   const newestSeq = useRef(0)
   // The summaries wait too, because a new card above the fan would push the text down.
   const shownSummaries = useRef(summaries)
   if (shownUpTo === null) shownSummaries.current = summaries
+  // The card about missed balls waits for the same reason. Closing it always works at once.
+  const shownCatchUp = useRef(catchUp)
+  if (shownUpTo === null || catchUp === null) shownCatchUp.current = catchUp
+  const list = useRef<HTMLOListElement>(null)
 
   useEffect(() => {
     newestSeq.current = balls.at(-1)?.seq ?? 0
@@ -63,6 +76,23 @@ export default function Feed({ balls, summaries, skipped }: Props) {
 
   const visible = shownUpTo === null ? balls : balls.filter((ball) => ball.seq <= shownUpTo)
   const waiting = balls.length - visible.length
+
+  /** The focus was on a button that is gone now, so it moves on to the feed. */
+  function dismissCatchUp() {
+    onCloseCatchUp()
+    list.current?.focus({ preventScroll: true })
+  }
+
+  function showMissed(firstSeq: number) {
+    // Draws the feed without the card first, so that the rows do not move after the scrolling.
+    flushSync(onCloseCatchUp)
+    const rows = [...list.current!.querySelectorAll<HTMLElement>('[data-seq]')]
+    // After a long time the feed does not go back that far. Then its oldest row is the nearest one.
+    const row = rows.find((one) => one.dataset.seq === String(firstSeq)) ?? rows[rows.length - 1]
+    row.scrollIntoView({ block: 'center' })
+    row.tabIndex = -1 // Without it a row cannot have the focus. The focus also marks it on the screen.
+    row.focus({ preventScroll: true })
+  }
 
   if (balls.length === 0) {
     return <p className="py-10 text-center text-haze">No ball has been bowled yet. The first one will appear here.</p>
@@ -84,7 +114,17 @@ export default function Feed({ balls, summaries, skipped }: Props) {
           </button>
         </div>
       )}
-      <ol aria-label="Ball by ball, newest first">
+      {shownCatchUp.current && (
+        <CatchUpCard
+          catchUp={shownCatchUp.current}
+          now={balls[balls.length - 1].score}
+          paused={shownUpTo !== null}
+          onShowMissed={showMissed}
+          onDismiss={dismissCatchUp}
+          onTimeout={onCloseCatchUp}
+        />
+      )}
+      <ol ref={list} tabIndex={-1} aria-label="Ball by ball, newest first">
         {feedRows(visible, shownSummaries.current).map((row) => {
           switch (row.type) {
             case 'summary':
@@ -125,7 +165,7 @@ function BallRow({ ball }: { ball: Ball }) {
   return (
     <li
       data-seq={ball.seq}
-      className={`animate-arrive flex gap-3 border-b border-line/60 py-3 ${
+      className={`animate-arrive flex gap-3 border-b border-line/60 py-3 focus:outline-2 focus:outline-haze ${
         kind === 'wicket' ? '-mx-4 border-l-4 border-l-ball bg-ball/10 pr-4 pl-3' : ''
       }`}
     >

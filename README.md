@@ -74,6 +74,16 @@ Dugout is a PWA. On Android, Chrome shows a small "Install" button at the top of
 
 The app must have been opened once with a network before it works offline.
 
+## Catch me up
+
+A fan who missed 6 or more balls sees a card above the feed: how many balls, the runs, the wickets with names, and the score when they left and when they came back. It does not matter if the network was gone, the tab was hidden or the app was closed.
+
+- The browser adds it up from the missed balls, which it gets anyway. There is no extra endpoint and no AI. The last ball that was on the screen is remembered in localStorage.
+- If a new innings or a new match has started, the card says so and lists each innings alone. After a long time it shows only the innings the fan left and the one now.
+- After more than 3000 missed balls (about 2 hours) the server does not send them all. The card then says "You were away a long time. Here's the match now", with the current score only.
+- "Show missed balls" goes to the first missed ball. The feed draws at most 300 rows, so after a longer time it goes to the oldest row.
+- The card closes after 30 seconds, but not while the mouse or the focus is on it, or while the fan has scrolled down. Screen readers hear it once.
+
 ## Every ball is stored
 
 Every delivery of every run stays in PostgreSQL, with its sequence number. Nothing is deleted.

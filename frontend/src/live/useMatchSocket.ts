@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
 import type { Ball, ChatMessage, InningsSummary, LeaderboardRow, MatchDetails, OverResult } from '../types'
+import { loadLastSeen } from './lastSeen'
 import { loadSnapshot } from './snapshot'
 
 export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 
 const FIRST_BALLS = 60 // Loaded over REST when the page opens.
-const MAX_BALLS = 600 // Kept in memory. The feed shows fewer.
+// Kept in memory. As many as the server sends again, so that all missed balls can be added up. The feed shows fewer.
+const MAX_BALLS = 3000
 const MAX_CHAT = 200
 const MAX_SUMMARIES = 10
 const MAX_REFILL = 100 // After a long time away, only the newest balls are asked for their lines again.
@@ -79,7 +81,11 @@ export function useMatchSocket(matchId: string) {
       const mine = connection
       try {
         const match = await getMatch(matchId)
-        const recent = await getBalls(matchId, Math.max(0, match.match.lastSeq - FIRST_BALLS))
+        // Whoever comes back gets all balls after the last one they saw, if they are not too old for that.
+        const newestOnes = Math.max(0, match.match.lastSeq - FIRST_BALLS)
+        const seen = loadLastSeen(matchId)?.seq ?? newestOnes
+        const tooOld = match.match.lastSeq - seen > MAX_BALLS
+        const recent = await getBalls(matchId, tooOld ? newestOnes : Math.min(newestOnes, seen))
         if (mine !== connection) return
         list = recent.balls
         lastSeq.current = recent.latestSeq

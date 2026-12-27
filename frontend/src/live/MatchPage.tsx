@@ -17,7 +17,9 @@ import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
 import { sameOver } from './ballText'
 import { isHighlight, newsOf, useBigMoment } from './bigMoment'
+import { spokenText } from './catchUp'
 import { useAsk } from './useAsk'
+import { useCatchUp } from './useCatchUp'
 import { useChat } from './useChat'
 import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
@@ -48,6 +50,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const ask = useAsk(matchId, session?.token)
   const header = useHeaderHeight(live.details !== null)
   const moment = useBigMoment(live.balls)
+  const { catchUp, close: closeCatchUp } = useCatchUp(matchId, live.balls, live.status)
   const { offline } = live
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
@@ -84,7 +87,15 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   }
 
   const next = scorecard.details.match.nextPrediction
-  const feed = <Feed balls={live.balls} summaries={summaries} skipped={live.skipped} />
+  const feed = (
+    <Feed
+      balls={live.balls}
+      summaries={summaries}
+      skipped={live.skipped}
+      catchUp={catchUp}
+      onCloseCatchUp={closeCatchUp}
+    />
+  )
   const panels: Record<Tab, ReactNode> = {
     Feed: feed,
     Scorecard: (
@@ -131,6 +142,10 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
       </p>
       <p role="status" className="sr-only">
         {picks.news}
+      </p>
+      {/* The card itself is no live region, so it is read out only once, and also while another tab is open. */}
+      <p role="status" data-testid="catch-up-news" className="sr-only">
+        {catchUp && spokenText(catchUp)}
       </p>
       {/* On a very low screen, such as a phone held sideways, it would cover the feed, so it scrolls away. */}
       <div ref={header} className="floodlit top-0 z-20 border-b border-line [@media(min-height:500px)]:sticky">
