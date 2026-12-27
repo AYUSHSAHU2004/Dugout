@@ -105,6 +105,89 @@
   animation: wipe 1300ms ease-in-out;
 }
 
+/* The match story. The page behind it must not scroll away. */
+html:has(.story[open]) {
+  overflow: hidden;
+}
+
+/* The time of one slide. StoryDialog moves on when it ends. */
+@keyframes story-clock {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@utility animate-story-clock {
+  animation: story-clock 6s linear;
+}
+
+@keyframes story-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility animate-story-grow {
+  transform-origin: left;
+  animation: story-grow 800ms ease-out;
+}
+
+@keyframes story-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@utility animate-story-rise {
+  animation: story-rise 500ms ease-out;
+}
+
+@keyframes story-roll {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@utility animate-story-roll {
+  animation: story-roll 600ms ease-out;
+}
+
+/* backwards: each ball stays hidden until its own delay is over. */
+@keyframes story-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@utility animate-story-pop {
+  animation: story-pop 250ms ease-out backwards;
+}
+
+@keyframes story-swing {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) translateX(-24px);
+  }
+}
+
+@utility animate-story-swing {
+  animation: story-swing 500ms ease-out;
+}
+
+@keyframes story-light {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 80px 20px rgb(245 242 233 / 0.6);
+  }
+}
+
+@utility animate-story-light {
+  animation: story-light 900ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

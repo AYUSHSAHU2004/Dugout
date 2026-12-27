@@ -32,7 +32,7 @@ function makeBalls(count: number): Ball[] {
 
 const describeRows = (balls: Ball[]) =>
   feedRows(balls, [makeSummary(6)]).map((row) => {
-    if (row.type === 'summary') return 'summary'
+    if (row.type === 'summary' || row.type === 'story') return row.type
     return row.type === 'ball' ? row.ball.seq : `over ${row.last.over}: ${row.runs}`
   })
 

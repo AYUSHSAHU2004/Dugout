@@ -68,6 +68,20 @@ The Predict tab also shows who leads the race for the Player of the Match: the t
 - **Result:** when the match ends, the card names the winner and says if the pick was right. It stays through the next match until it is dismissed. Players with the same points share the award.
 - If balls of the match are missing, the race is marked as incomplete and no winner is named.
 
+## Match story
+
+When a match ends, a card in the feed says "Match over. See the story". It never opens by itself. The story of the last finished match is also at the top of the Scorecard tab until the next match ends, so fans who come later get it too.
+
+It has up to 6 slides: the result, the top batter, the best bowler, the best over with its balls one by one, the turning point, and the Player of the Match with the fan's own pick. A slide without data is left out, for example the best bowler if there were only run-outs.
+
+- **Only real numbers.** Everything is counted in the browser from the balls of that one match ([story.ts](frontend/src/live/story.ts)). If a ball is missing, or if the balls do not add up to the stored score, no story is offered. There is no new endpoint. If a page has not seen the whole match, it loads the older balls once with `GET /balls`.
+- **AI:** if there is a saved innings summary about the same batter or bowler, its sentence is shown below the numbers. The server has already checked it (see the innings summary). Nothing else in the story comes from AI.
+- **Turning point:** each over gets 10 points per wicket, plus the difference between its runs and the average over of that innings (the runs of the innings for every 6 legal balls). The highest number wins, and the earlier over if two are level. "How we chose this" shows the rule and the sum on the slide.
+- **Who comes first when two are level:** the batter with fewer balls, the bowler with fewer runs, the earlier over. The Player of the Match is shared, as in the race.
+- **Controls:** tap the right side or swipe to go on, tap the left third to go back, hold to pause. Arrow keys and Escape work too. A slide takes 6 seconds. It waits in a hidden tab. After a move with the keys or the buttons, nothing moves by itself any more. With reduced motion there is no animation, and nothing ever moves by itself.
+- **The match goes on:** the live score is at the top of the story. The WebSocket and the feed keep running behind it, so no ball is missed.
+- Once the balls are loaded it also opens offline, until the page is closed or reloaded.
+
 ## Insights
 
 A tap on a player's name in the scorecard or in the Player of the Match race, or on a team's name in the scorecard, opens numbers about their last matches.

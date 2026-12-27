@@ -45,7 +45,7 @@ export function isWhole(balls: Ball[]): boolean {
 }
 
 /** The run cannot have more balls than this, because a ball that is not legal always brings at least 1 extra. */
-function mostBalls(details: MatchDetails): number {
+export function mostBalls(details: MatchDetails): number {
   return details.scorecard.reduce((sum, card) => {
     const [overs, balls] = card.overs.split('.').map(Number)
     return sum + overs * 6 + balls + card.extras

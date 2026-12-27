@@ -36,7 +36,7 @@ export function useCatchUp(matchId: string, balls: Ball[], status: Status) {
   return { catchUp, close: () => setCatchUp(null) }
 }
 
-function useVisible() {
+export function useVisible() {
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   useEffect(() => {
     const onChange = () => setVisible(document.visibilityState !== 'hidden')

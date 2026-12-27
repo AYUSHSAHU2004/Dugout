@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`) and the player of the match race with the fan pick (`342fc28`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The insights for players and teams are finished, but not committed. They, the race and the crowd pulse are not deployed.
+Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`) and the player of the match race with the fan pick (`342fc28`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The insights for players and teams are committed too (`5c9f8a7`). The match story is finished, but not committed. It, the insights, the race and the crowd pulse are not deployed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -24,6 +24,7 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] After the deploy of the Audio tab, on a real Android phone and on an iPhone: start the radio, listen for two overs, ask one question in English and one in Hindi, and hear if the radio goes on afterwards. Then lock and unlock the phone. All tests use a fake voice, so nobody has heard it yet.
 - [ ] Share a wicket from a real phone, for example to WhatsApp, and look at the picture there
 - [ ] The insights on a real phone: open a player and a team, scroll to the end, and close them with the back gesture
+- [ ] The match story on a real phone: tap, swipe, hold, the back gesture, and a screen reader. Holding and swiping were only tried with a mouse and made-up events.
 - [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
 
 ## Phases
@@ -76,6 +77,7 @@ Each phase starts only when its prompt is pasted.
 - Crowd pulse: how all fans picked for an over, as three bars in the Predict tab as soon as the over has started, with the new public endpoint GET /api/matches/{id}/predictions/pulse; 590 backend and 192 frontend tests in total
 - Player of the Match race: the top 3 by points, one pick for each match on this device, and the result when the match ends. Only the frontend was changed. 222 frontend tests in total
 - Insights: numbers about a player or a team from the last 10 complete matches, opened from a name. Only the frontend was changed. 243 frontend tests in total
+- Match story: up to 6 slides about the last finished match, from a card in the feed or in the Scorecard tab. Only the frontend was changed. 266 frontend tests in total
 
 ## Decisions
 
@@ -897,7 +899,34 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | The answer with 3000 balls | 1.5 MB, or 150 KB with gzip, which Caddy uses |
 | Backend | not run, because no backend file was changed |
 
+## Match story decisions
+
+- The story is only about the last finished match. If one of its balls is missing, there is no story, and an older one is not shown instead.
+- The balls must also add up to the stored score of both innings. So a story can never disagree with the scorecard.
+- The page asks for the older balls at most once for each match, and only if the match ended while it was in the feed, or if the Scorecard tab is open. After an error it tries again with the next over.
+- The average over is the runs of the innings for every 6 legal balls, which is its run rate. So a short last over does not change it much.
+- The clock of a slide is the CSS animation of its bar. Holding and a hidden tab pause the animation, so the rest of the time is kept without own code. With reduced motion there is no animation, so nothing can move by itself.
+- Opened with the keyboard, or after any key or the Back and Next buttons, the slides wait for the fan. Then each new slide is read out by a screen reader. While they move by themselves they are not read out, because the voice would never catch up.
+- It is a dialog of the browser, as for the insights. The open story is kept as it is, also if the next match ends meanwhile.
+- The sentence of an innings summary is shown only if it is about the same match, innings and player.
+- The card is a row above the last ball of its match, so the live feed pushes it down like every other row. While a fan reads further down, it waits, as the summaries do.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Frontend | 265 of 266 in the full run, 23 of them new, and the type check. The one that failed was "at most 300 rows are drawn", an older test, at its limit of 5 seconds while Docker and Chrome used the laptop. It passed alone. After the last change of a text, only its two test files were run again: 20 of 20. |
+| Rules broken on purpose (older match taken instead, missing ball ignored, 5 points per wicket, both rules for level players) | each one makes a test fail |
+| All 11 complete matches that the local app can replay against a second count in SQL: totals, top batter, best bowler, best over, turning point | no difference |
+| Playwright, against the final build: the 2 new story tests (made-up match: slides move, holding, next match starts, same place after closing, keyboard, focus, offline, axe on each slide, 320 to 1280 px), and width and tap targets on every tab | 4 of 4, over two runs. The others were not run again. |
+| Backend | not run, because no backend file was changed |
+
 ## Known issues
+
+- Match story: loaded balls are only in memory, so after a reload without a network there is no story.
+- Match story: while it is open, a screen reader does not hear wickets and boundaries by itself, as with the insights.
+- Match story: all pages that did not see the whole match ask for its balls when it ends, at the same moment. Fans who were there from the start do not.
+- Match story: if a phone or window crosses 1024 px while it is open, the button behind it is a new one, so the keyboard focus is lost after closing.
 
 - Insights: they are loaded once, so a match that ends while the page is open is only in them after a reload.
 - Insights: while they are open, a screen reader does not hear wickets and boundaries by itself, because the browser hides the page behind a dialog.
@@ -1007,7 +1036,7 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
-- Commit the insights.
+- Commit the match story.
 - Push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).

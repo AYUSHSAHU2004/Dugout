@@ -4,10 +4,12 @@ import type { Ball, InningsSummary } from '../types'
 import BallMark from './BallMark'
 import CatchUpCard from './CatchUpCard'
 import ShareButton from './ShareButton'
+import StoryButton from './StoryButton'
 import SummaryCard from './SummaryCard'
 import { detailOf, endsOver, headlineOf, kindOf, sameOver } from './ballText'
 import type { CatchUp } from './catchUp'
 import { momentOfBall } from './moment'
+import type { Story } from './story'
 
 const MAX_ROWS = 300
 const SCROLLED_DOWN_PX = 100
@@ -16,16 +18,20 @@ type Row =
   | { type: 'ball'; ball: Ball }
   | { type: 'over'; last: Ball; runs: number | null }
   | { type: 'summary'; summary: InningsSummary }
+  | { type: 'story'; story: Story }
 
 /**
  * Newest first, with a separator above the last ball of every finished over, and the summary above the last
- * ball of an innings. A summary whose ball is not in the list is not shown.
+ * ball of an innings. A summary whose ball is not in the list is not shown. The story is above the last ball of
+ * its match, in the same way.
  */
-export function feedRows(balls: Ball[], summaries: InningsSummary[]): Row[] {
+export function feedRows(balls: Ball[], summaries: InningsSummary[], story: Story | null = null): Row[] {
+  const storySeq = story?.match.balls.at(-1)?.seq
   const rows: Row[] = []
   for (let i = balls.length - 1; i >= 0 && rows.length < MAX_ROWS; i--) {
     const ball = balls[i]
     const next = balls[i + 1]
+    if (story && ball.seq === storySeq) rows.push({ type: 'story', story })
     const summary = summaries.find((one) => one.afterSeq === ball.seq)
     if (summary) rows.push({ type: 'summary', summary })
     if (next ? !sameOver(ball, next) : endsOver(ball)) {
@@ -50,15 +56,20 @@ type Props = {
   skipped: boolean
   catchUp: CatchUp | null
   onCloseCatchUp: () => void
+  story?: Story | null
+  onOpenStory?: (auto: boolean) => void
 }
 
-export default function Feed({ balls, summaries, teams, skipped, catchUp, onCloseCatchUp }: Props) {
+export default function Feed(props: Props) {
+  const { balls, summaries, teams, skipped, catchUp, onCloseCatchUp, story = null, onOpenStory = () => {} } = props
   // While the fan reads further down, balls after this seq wait behind a button. null = show everything.
   const [shownUpTo, setShownUpTo] = useState<number | null>(null)
   const newestSeq = useRef(0)
   // The summaries wait too, because a new card above the fan would push the text down.
   const shownSummaries = useRef(summaries)
   if (shownUpTo === null) shownSummaries.current = summaries
+  const shownStory = useRef(story)
+  if (shownUpTo === null) shownStory.current = story
   // The card about missed balls waits for the same reason. Closing it always works at once.
   const shownCatchUp = useRef(catchUp)
   if (shownUpTo === null || catchUp === null) shownCatchUp.current = catchUp
@@ -128,8 +139,14 @@ export default function Feed({ balls, summaries, teams, skipped, catchUp, onClos
         />
       )}
       <ol ref={list} tabIndex={-1} aria-label="Ball by ball, newest first">
-        {feedRows(visible, shownSummaries.current).map((row) => {
+        {feedRows(visible, shownSummaries.current, shownStory.current).map((row) => {
           switch (row.type) {
+            case 'story':
+              return (
+                <li key={`story-${row.story.match.run}`} className="animate-fade mt-3">
+                  <StoryButton story={row.story} title="Match over. See the story" onOpen={onOpenStory} />
+                </li>
+              )
             case 'summary':
               return <SummaryCard key={`summary-${row.summary.afterSeq}`} summary={row.summary} teams={teams} />
             case 'over':

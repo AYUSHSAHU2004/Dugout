@@ -126,6 +126,11 @@ export function usePlayerRace(
       save({ pick: { run: latest.run, seq: latest.seq, player, settled: false } })
     },
     result: saved.result?.dismissed ? null : saved.result,
+    /** The fan's pick in the current or the last match, also after its result was dismissed. */
+    pickOf(run: number): string | null {
+      if (saved.pick?.run === run) return saved.pick.player
+      return saved.result?.run === run ? saved.result.picked : null
+    },
     dismiss() {
       if (current.current.result) save({ result: { ...current.current.result, dismissed: true } })
     },

@@ -26,8 +26,13 @@ export function matchesOf(balls: Ball[]): Match[] {
   const current = balls.at(-1)?.run
   return [...runs]
     .filter(([run, own]) => run !== current && isWhole(own) && endsMatch(own[own.length - 1]))
-    .map(([run, own]) => ({ run, balls: own, first: inningsOf(own, 1), second: inningsOf(own, 2) }))
+    .map(([, own]) => toMatch(own))
     .slice(-MOST_MATCHES)
+}
+
+/** balls are all balls of one complete match. */
+export function toMatch(balls: Ball[]): Match {
+  return { run: balls[0].run, balls, first: inningsOf(balls, 1), second: inningsOf(balls, 2) }
 }
 
 function inningsOf(matchBalls: Ball[], innings: number): Innings {

@@ -17,6 +17,8 @@ import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
 import ScorecardTab from './ScorecardTab'
 import StatusPill from './StatusPill'
+import StoryButton from './StoryButton'
+import StoryDialog from './StoryDialog'
 import Tabs, { type Tab } from './Tabs'
 import TimeMachine from './TimeMachine'
 import { sameOver } from './ballText'
@@ -34,6 +36,7 @@ import { usePredictions } from './usePredictions'
 import { usePulse } from './usePulse'
 import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
+import { useStory } from './useStory'
 import { useSummaries } from './useSummaries'
 
 const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask', 'Audio']
@@ -62,6 +65,10 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const { catchUp, close: closeCatchUp } = useCatchUp(matchId, live.balls, live.status)
   const insights = useInsights(matchId, live.offline)
   const { offline } = live
+  // On a wide screen the feed is always visible, so it needs no tab.
+  const tab = isDesktop && chosenTab === 'Feed' ? 'Scorecard' : chosenTab
+  const lastStory = useStory(matchId, live.balls, scorecard.details, tab === 'Scorecard', offline)
+  const { story, opened } = lastStory
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
 
@@ -87,9 +94,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     )
   }
 
-  // On a wide screen the feed is always visible, so it needs no tab.
   const tabs = isDesktop ? ALL_TABS.slice(1) : ALL_TABS
-  const tab = isDesktop && chosenTab === 'Feed' ? 'Scorecard' : chosenTab
 
   function selectTab(newTab: Tab) {
     setChosenTab(newTab)
@@ -105,12 +110,18 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
       skipped={live.skipped}
       catchUp={catchUp}
       onCloseCatchUp={closeCatchUp}
+      story={story}
+      onOpenStory={lastStory.open}
     />
   )
   const panels: Record<Tab, ReactNode> = {
     Feed: feed,
     Scorecard: (
       <ScorecardTab
+        story={
+          // The match on this page can be a new one, so it does not say "Match over" here.
+          story && <StoryButton story={story} title="Last match: see the story" onOpen={lastStory.open} className="mb-4" />
+        }
         table={
           <TimeMachine matchId={matchId} balls={live.balls} details={scorecard.details} offline={offline} onOpen={insights.open}>
             <Scorecard details={scorecard.details} onOpen={insights.open} error={scorecard.error} onRetry={scorecard.retry} />
@@ -209,6 +220,16 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
       </div>
       {insights.subject && (
         <InsightsDialog insights={insights} subject={insights.subject} teams={scorecard.details.match.teams} offline={offline} />
+      )}
+      {opened && (
+        <StoryDialog
+          opened={opened}
+          pick={playerRace.pickOf(opened.story.match.run)}
+          summaries={summaries}
+          latest={live.balls.at(-1)}
+          offline={offline}
+          onClose={lastStory.close}
+        />
       )}
     </main>
   )
