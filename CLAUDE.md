@@ -42,12 +42,13 @@ External tests use it. Never rename a path, field or status code.
 - `POST /api/auth/login` `{email,password}` -> 200 `{token,user}`
 - `GET /api/matches` -> 200 `{"matches":[...]}`
 - `GET /api/matches/{id}` -> 200, the full scorecard of the current run
-- `GET /api/matches/{id}/balls?since=<seq>` -> 200 `{"balls":[...],"oldestSeq":<seq>,"latestSeq":<seq>}` ascending by seq, only seq > since. since=0 returns everything retained.
+- `GET /api/matches/{id}/balls?since=<seq>` -> 200 `{"balls":[...],"oldestSeq":<seq>,"latestSeq":<seq>}` ascending by seq, only seq > since, and at most the newest 3000 balls. since=0 returns all of those. oldestSeq is the first ball that can be replayed.
 - `WS /ws?matchId=<id>&since=<seq>`
 - `POST /api/matches/{id}/predictions` `{innings,over,bucket}`, bucket is `"0-5"` | `"6-10"` | `"11+"` -> 201
 - `GET /api/matches/{id}/leaderboard` -> 200 `{"leaderboard":[...]}`
 - `POST /api/matches/{id}/chat` `{text}` -> 201
 - `GET /api/matches/{id}/chat` -> 200 `{"messages":[...]}`, the last 50
+- `GET /api/matches/{id}/summary` -> 200 `{"summaries":[...]}`, the newest 10 innings summaries, oldest first, each in the form of the innings_summary message
 - `POST /api/matches/{id}/ask` `{question}` -> 200 `{"answer":"..."}`
 - `POST /api/matches/{id}/simulate` optional body `{"count":1..36}`, default 1 -> 200 `{"balls":[...]}`, the created balls in the normal ball JSON. Admin only.
 - GET endpoints (including GET chat), /ask and /ws are public. Predictions and posting chat need a Bearer token.
@@ -92,6 +93,7 @@ Everything that is not a ball is its own message on the same WebSocket:
 - `{"type":"over_result",...}` after an over is scored
 - `{"type":"leaderboard",...}` after an over is scored
 - `{"type":"chat",...}` for each new chat message
+- `{"type":"innings_summary","matchId":"..","run":7,"innings":1,"afterSeq":1234,"battingTeam":"..","runs":150,"wickets":6,"overs":"20.0","outcome":"..","highlights":[{"kind":"..","text":"..","source":"ai"}]}` once after each innings, always with 3 highlights. source is "ai" or "template". afterSeq is the last ball of the innings.
 
 Never resend a "ball" message. A live ball already has its bank line. Later replays and GET /balls have the live line instead, if there is one.
 
@@ -111,9 +113,9 @@ Never resend a "ball" message. A live ball already has its bank line. Later repl
 
 ### Replay size
 
-- Keep the newest 3000 "demo" balls (about 2 hours), configurable with DEMO_BALLS_RETAINED.
-- Never delete balls of the current run.
-- Known trade-off: a client whose since is older than the oldest retained ball cannot get the deleted ones. Document this in the docs phase.
+- Every ball stays in the database. Never delete one.
+- The memory ring, GET /balls and /ws replay at most the newest 3000 balls of a match (about 2 hours of "demo"). The number is the constant MatchStore.REPLAY_SIZE.
+- Known trade-off: a client whose since is older than oldestSeq does not get the balls in between, although they are stored. The database grows by about 28 MB a day.
 
 ### Predictions
 
@@ -137,8 +139,8 @@ Never resend a "ball" message. A live ball already has its bank line. Later repl
 ### AI provider
 
 - Any OpenAI-compatible provider, set only through env vars. The provider is chosen in Phase 9.
-- Three separate uses, each with its own settings: LLM_COMMENTARY_*, LLM_ASK_*, LLM_MODERATION_*.
-- Each has BASE_URL, API_KEY, MODEL, RPM and RPD.
+- Four separate uses, each with its own settings: LLM_COMMENTARY_*, LLM_ASK_*, LLM_MODERATION_*, LLM_SUMMARY_*.
+- Each has BASE_URL, API_KEY, MODEL, REASONING_EFFORT, RPM, RPH and RPD.
 - The app must start and run without any key, using fallbacks.
 
 ### Commentary (built in Phase 10)
@@ -149,3 +151,11 @@ Never resend a "ball" message. A live ball already has its bank line. Later repl
 - Bank lines and live lines contain no numbers, except the words "four" and "six" when that is the outcome.
 - README must describe both layers honestly.
 - After every reconnect, once the client has caught up, the UI calls GET /balls?since=<lastSeq before the reconnect - 10>, but for at most the newest 100 balls. It only fills in missing or replaced commentary on balls it already has. It must not add those balls to the feed again.
+
+### Innings summary (built in Phase 13)
+
+- Exactly one summary per match, run and innings. It is made on its own worker after the last ball is committed and sent, so it never delays a ball.
+- Java computes the facts and picks exactly 3 different highlights. The LLM only rewrites them as sentences.
+- A sentence is used only if every number and name in it belongs to that highlight's facts. Otherwise the template sentence is used. So AI may copy a number that Java computed, but never make one up.
+- The LLM is called only while at least one fan is watching, and only within the SUMMARY budget.
+- The UI shows a card in the feed and calls GET /summary on page load and after a reconnect.
