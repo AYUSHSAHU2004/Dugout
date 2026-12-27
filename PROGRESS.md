@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`) and the player of the match race with the fan pick (`342fc28`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The insights for players and teams are committed too (`5c9f8a7`). The match story is finished, but not committed. It, the insights, the race and the crowd pulse are not deployed.
+Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`) and the player of the match race with the fan pick (`342fc28`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The insights for players and teams are committed too (`5c9f8a7`). The match story (`7bd65db`) and the stadium mode (`f7bfa26`) are committed as well. The docs of Phase 16 (README.md, ARCHITECTURE.md, docs/SCREENSHOTS.md) are written, but not committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -25,7 +25,9 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] Share a wicket from a real phone, for example to WhatsApp, and look at the picture there
 - [ ] The insights on a real phone: open a player and a team, scroll to the end, and close them with the back gesture
 - [ ] The match story on a real phone: tap, swipe, hold, the back gesture, and a screen reader. Holding and swiping were only tried with a mouse and made-up events.
+- [ ] The stadium mode on a real phone: hear the crowd, feel the vibration, then mute it
 - [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
+- [ ] After the deploy: go once through "Check every requirement in 5 minutes" in README.md on the live link. It was only tried on a local copy.
 
 ## Phases
 
@@ -46,7 +48,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 13. Part A (innings summary), match charts, and Part B (two instances)
 - [x] 14. Bonus: Part A (PWA) and Part B (voice). Done before 13, because the prompts came first.
 - [ ] 15. Contract tests
-- [ ] 16. Docs
+- [x] 16. Docs. Done before 15, because its prompt came first.
 
 ## Done
 
@@ -78,6 +80,8 @@ Each phase starts only when its prompt is pasted.
 - Player of the Match race: the top 3 by points, one pick for each match on this device, and the result when the match ends. Only the frontend was changed. 222 frontend tests in total
 - Insights: numbers about a player or a team from the last 10 complete matches, opened from a name. Only the frontend was changed. 243 frontend tests in total
 - Match story: up to 6 slides about the last finished match, from a card in the feed or in the Scorecard tab. Only the frontend was changed. 266 frontend tests in total
+- Stadium mode: crowd sound, vibration and a glow for live fours, sixes and wickets, with a switch under the scoreboard. Only the frontend was changed.
+- Phase 16: README.md written new, ARCHITECTURE.md with 7 diagrams, and docs/SCREENSHOTS.md. No code was changed.
 
 ## Decisions
 
@@ -921,7 +925,32 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | Playwright, against the final build: the 2 new story tests (made-up match: slides move, holding, next match starts, same place after closing, keyboard, focus, offline, axe on each slide, 320 to 1280 px), and width and tap targets on every tab | 4 of 4, over two runs. The others were not run again. |
 | Backend | not run, because no backend file was changed |
 
+## Phase 16 decisions
+
+- The docs describe the last commit (`f7bfa26`).
+- README.md is short at the top. The long text about each feature is still there, in parts that open with a click.
+- The table for the evaluation has one row for each line of the checklist in BRIEF.md, and uses the live link.
+- For the second pick, the table says to start when a new over appears. An over takes only about 12 seconds, and after it the next over can be picked, which looks like a second pick.
+- The key that gitleaks found is not a secret, so the git history stays as it is.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Backend, on a clean copy of `7bd65db`. The commit after it changed only the frontend. | 590 of 590, after two causes in the copy itself were removed (see "Tests" in the known issues). The first run had 11 failures: 10 from these, and the one of DemoSimulatorTest, which passed in the second run without a change. |
+| Frontend, on a clean copy of `f7bfa26` | 282 of 282, and the type check |
+| `docker compose up --build` on a clean copy, without AI keys | builds and starts, /api/health answers |
+| The steps of the evaluation table, in Chrome at 360 px against a local copy of `f7bfa26` | they work, except the two that could not be tried there: speaking into a real microphone, and opening the app from its icon. Opening it offline was tried in the browser, one commit earlier. |
+| "Who will win?" | "Not answered" on the local copy, without AI. With AI it was refused on the live link on 26 Dec (Phase 6, step 3). |
+| All links, anchors and images in README.md, ARCHITECTURE.md and docs/SCREENSHOTS.md | no broken one. The live link was not opened, because of the deploy. |
+| All 7 Mermaid diagrams | the parser of Mermaid accepts them |
+| gitleaks over the whole git history, 36 commits | 1 finding, in LiveSocketTest.java: the public sample key of the WebSocket standard |
+
 ## Known issues
+
+- Tests: IntegrationTest does not blank EVALUATOR_ADMIN_EMAIL and EVALUATOR_ADMIN_PASSWORD. If they are in the local .env, 4 tests about admins fail (EvaluatorAdminTest 3, RolesTest 1).
+- Tests: on Windows, a fresh clone gives index.html and app.js in src/test/resources/static Windows line ends, and then 6 cases of RoutingTest fail. A line in .gitattributes would fix it.
+- Tests: DemoSimulatorTest.theOtherInstanceGoesOnAtTheSamePace can fail on a very busy computer. It counted 12 balls where at most 11 are allowed, because its loop took 6.6 seconds and not 4.
 
 - Match story: loaded balls are only in memory, so after a reload without a network there is no story.
 - Match story: while it is open, a screen reader does not hear wickets and boundaries by itself, as with the insights.
@@ -1036,7 +1065,7 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
-- Commit the match story.
+- Commit the docs.
 - Push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
