@@ -9,6 +9,7 @@ import type {
   MatchDetails,
   MyPredictions,
   OverRef,
+  OversAnswer,
   Prediction,
   Session,
 } from './types'
@@ -65,6 +66,11 @@ function matchPath(matchId: string) {
 
 export function getMatch(matchId: string) {
   return request<MatchDetails>(matchPath(matchId))
+}
+
+/** The current run, over by over. Public. */
+export function getOvers(matchId: string) {
+  return request<OversAnswer>(`${matchPath(matchId)}/overs`)
 }
 
 /** The balls after since, oldest first. */

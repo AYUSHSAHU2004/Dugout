@@ -5,12 +5,14 @@ import type { Session } from '../types'
 import AskPanel from './AskPanel'
 import BowlPanel from './BowlPanel'
 import ChatPanel from './ChatPanel'
+import Charts from './Charts'
 import Feed from './Feed'
 import Leaderboard from './Leaderboard'
 import OfflineBanner from './OfflineBanner'
 import PredictPanel from './PredictPanel'
 import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
+import ScorecardTab from './ScorecardTab'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
 import { sameOver } from './ballText'
@@ -85,7 +87,12 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const feed = <Feed balls={live.balls} summaries={summaries} skipped={live.skipped} />
   const panels: Record<Tab, ReactNode> = {
     Feed: feed,
-    Scorecard: <Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />,
+    Scorecard: (
+      <ScorecardTab
+        table={<Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />}
+        charts={<Charts matchId={matchId} balls={live.balls} connections={live.connections} offline={offline} />}
+      />
+    ),
     Predict: (
       <>
         <PredictPanel

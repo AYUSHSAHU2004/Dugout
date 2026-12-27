@@ -81,6 +81,13 @@ export function changesScorecard(ball: Ball): boolean {
   return ball.wicket !== null || endsOver(ball) || (target !== null && runs >= target)
 }
 
+/** The charts show whole overs, so they change when an over or an innings ends, and when a new run begins. */
+export function changesCharts(ball: Ball): boolean {
+  const { runs, wickets, target } = ball.score
+  const newRun = ball.innings === 1 && ball.over === 1 && ball.ballInOver === 1
+  return endsOver(ball) || wickets === 10 || (target !== null && runs >= target) || newRun
+}
+
 const BALLS_PER_INNINGS = 120
 
 /**

@@ -77,6 +77,23 @@ export type MatchDetails = {
   scorecard: InningsCard[]
 }
 
+/** One over. runs includes extras. The totals are the score at the end of this over. */
+export type OverSummary = {
+  over: number
+  runs: number
+  wickets: number
+  extras: number
+  legalBalls: number
+  totalRuns: number
+  totalWickets: number
+}
+
+/** The overs of an innings that have at least one ball. target is null in innings 1. */
+export type InningsOvers = { innings: number; battingTeam: string; target: number | null; overs: OverSummary[] }
+
+/** The numbers behind the charts, for the current run. */
+export type OversAnswer = { run: number; lastSeq: number; innings: InningsOvers[] }
+
 /** An over of one run. The server names the next one that can be predicted. */
 export type OverRef = { run: number; innings: number; over: number }
 
