@@ -4,5 +4,6 @@ package com.krikbuzz.llm;
 public enum LlmUse {
     COMMENTARY,
     ASK,
-    MODERATION
+    MODERATION,
+    SUMMARY
 }

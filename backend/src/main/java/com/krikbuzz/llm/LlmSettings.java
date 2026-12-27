@@ -15,6 +15,9 @@ public record LlmSettings(
     private static final int DEFAULT_RPD = 90;
     // Wickets and sixes come so often that they would use up the whole day in 40 minutes.
     private static final int DEFAULT_COMMENTARY_RPH = 15;
+    // An innings ends about 12 times an hour. The others get the template sentences.
+    private static final int DEFAULT_SUMMARY_RPH = 4;
+    private static final int DEFAULT_SUMMARY_RPD = 30;
 
     static LlmSettings read(Environment env, LlmUse use) {
         String prefix = "LLM_" + use + "_";
@@ -24,8 +27,16 @@ public record LlmSettings(
                 text(env, prefix + "MODEL"),
                 text(env, prefix + "REASONING_EFFORT"),
                 number(env, prefix + "RPM", DEFAULT_RPM),
-                number(env, prefix + "RPH", use == LlmUse.COMMENTARY ? DEFAULT_COMMENTARY_RPH : 0),
-                number(env, prefix + "RPD", DEFAULT_RPD));
+                number(env, prefix + "RPH", defaultRph(use)),
+                number(env, prefix + "RPD", use == LlmUse.SUMMARY ? DEFAULT_SUMMARY_RPD : DEFAULT_RPD));
+    }
+
+    private static int defaultRph(LlmUse use) {
+        return switch (use) {
+            case COMMENTARY -> DEFAULT_COMMENTARY_RPH;
+            case SUMMARY -> DEFAULT_SUMMARY_RPH;
+            case ASK, MODERATION -> 0;
+        };
     }
 
     private static String text(Environment env, String name) {

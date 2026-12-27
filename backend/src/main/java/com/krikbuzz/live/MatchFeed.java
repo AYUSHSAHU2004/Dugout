@@ -11,8 +11,6 @@ import tools.jackson.databind.json.JsonMapper;
 /** The newest balls of one match, ready to send, and the fans connected to it on this instance. */
 public class MatchFeed {
 
-    private static final int RING_SIZE = 3000;
-
     private final String matchId;
     private final MatchStore store;
     private final JsonMapper json;
@@ -28,7 +26,7 @@ public class MatchFeed {
         this.matchId = matchId;
         this.store = store;
         this.json = json;
-        this.lastSeq = Math.max(0, latestSeq - RING_SIZE);
+        this.lastSeq = Math.max(0, latestSeq - MatchStore.REPLAY_SIZE);
         catchUp();
     }
 
@@ -75,8 +73,8 @@ public class MatchFeed {
     private void append(long seq, String ballJson) {
         ring.put(seq, ballJson);
         lastSeq = seq;
-        // Drop what is now too old.
-        ring.headMap(seq - RING_SIZE, true).clear();
+        // Drop what is now too old. It stays in the database.
+        ring.headMap(seq - MatchStore.REPLAY_SIZE, true).clear();
     }
 
     /** All balls in the ring with a higher seq, oldest first. */

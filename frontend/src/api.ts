@@ -4,6 +4,7 @@ import type {
   BallsResponse,
   Bucket,
   ChatMessage,
+  InningsSummary,
   LeaderboardAnswer,
   MatchDetails,
   MyPredictions,
@@ -96,6 +97,11 @@ export function getLeaderboard(matchId: string, token?: string) {
 /** The newest 50 messages, oldest first. Public. */
 export function getChat(matchId: string) {
   return request<{ messages: ChatMessage[] }>(`${matchPath(matchId)}/chat`)
+}
+
+/** The newest summaries, oldest first. Public. */
+export function getSummaries(matchId: string) {
+  return request<{ summaries: InningsSummary[] }>(`${matchPath(matchId)}/summary`)
 }
 
 export function sendChat(matchId: string, text: string, token: string) {

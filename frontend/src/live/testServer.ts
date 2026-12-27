@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Ball, MatchDetails } from '../types'
+import type { Ball, InningsSummary, MatchDetails } from '../types'
 
 export function makeBall(seq: number, changes: Partial<Ball> = {}): Ball {
   return {
@@ -9,6 +9,18 @@ export function makeBall(seq: number, changes: Partial<Ball> = {}): Ball {
     score: { battingTeam: 'Team A', runs: seq, wickets: 0, overs: '0.1', runRate: 6, target: null },
     commentary: null, ts: '2026-01-01T00:00:00Z',
     ...changes,
+  }
+}
+
+export function makeSummary(afterSeq: number): InningsSummary {
+  return {
+    type: 'innings_summary', matchId: 'demo', run: 1, innings: 1, afterSeq, battingTeam: 'Team A',
+    runs: 150, wickets: 7, overs: '20.0', outcome: 'Team B need 151 to win',
+    highlights: [
+      { kind: 'top_batter', text: 'A1 made 45 runs from 30 balls, and nobody made more.', source: 'template' },
+      { kind: 'best_bowler', text: 'B7 was superb, with 3 wickets for 17 runs.', source: 'ai' },
+      { kind: 'best_over', text: 'Over 5 brought 14 runs, and no other over brought more.', source: 'template' },
+    ],
   }
 }
 
@@ -58,16 +70,20 @@ export class FakeSocket {
 export let sockets: FakeSocket[] = []
 
 /** The balls in the fake database, and the "since" of every GET /balls. */
-export const server = { balls: [] as Ball[], ballRequests: [] as number[], down: false }
+export const server = {
+  balls: [] as Ball[], summaries: [] as InningsSummary[], ballRequests: [] as number[], down: false,
+}
 
 export function startFakeServer(ballCount: number) {
   sockets = []
   server.balls = Array.from({ length: ballCount }, (_, i) => makeBall(i + 1))
+  server.summaries = []
   server.ballRequests = []
   server.down = false
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('fetch', async (path: string) => {
     if (server.down) throw new TypeError('Failed to fetch')
+    if (path.endsWith('/summary')) return Response.json({ summaries: server.summaries })
     const latestSeq = server.balls.at(-1)?.seq ?? 0
     const since = new URL(path, 'http://test').searchParams.get('since')
     if (since === null) return Response.json(makeDetails(latestSeq))

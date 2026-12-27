@@ -58,6 +58,7 @@ public class MatchService {
         store.updateMatch(matchId, seq, after);
         // In the same transaction, so an over can never be finished without its points, or the other way round.
         OverResult overResult = overScorer.afterBall(matchId, before, generated.delivery(), after);
-        return new BallCommitted(ball, overResult);
+        boolean inningsEnded = after.innings() != before.innings() || after.phase() == Phase.COMPLETE;
+        return new BallCommitted(ball, overResult, inningsEnded);
     }
 }

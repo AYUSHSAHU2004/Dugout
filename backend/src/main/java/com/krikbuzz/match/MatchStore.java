@@ -17,6 +17,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class MatchStore {
 
+    /** Every ball stays in the database, but a fan who was away gets at most this many of the newest ones. */
+    public static final int REPLAY_SIZE = 3000;
+
     private static final String SELECT_MATCH = "SELECT id, title, team_a, team_b, last_seq, state FROM matches";
 
     private final JdbcTemplate jdbc;
@@ -101,7 +104,7 @@ public class MatchStore {
                 """, this::readBall, matchId, run, latest);
     }
 
-    /** null if there is no such run, or if its balls are already deleted. */
+    /** null if there is no such run. */
     public Ball findLastBallOfRun(String matchId, int run) {
         List<Ball> balls = jdbc.query("""
                 SELECT payload, commentary, created_at FROM balls
@@ -113,15 +116,6 @@ public class MatchStore {
     /** 0 if the match has no balls yet. */
     public long oldestSeq(String matchId) {
         return jdbc.queryForObject("SELECT coalesce(min(seq), 0) FROM balls WHERE match_id = ?", Long.class, matchId);
-    }
-
-    /** Keeps the newest balls and all balls of the current run. Returns how many were deleted. */
-    public int deleteOldBalls(String matchId, int keepNewest) {
-        return jdbc.update("""
-                DELETE FROM balls USING matches
-                WHERE matches.id = ? AND balls.match_id = matches.id
-                  AND balls.seq <= matches.last_seq - ? AND balls.run < matches.run
-                """, matchId, keepNewest);
     }
 
     private MatchRow one(List<MatchRow> rows) {

@@ -42,7 +42,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "LLM_MODERATION_BASE_URL=http://llm.invalid",
         "LLM_MODERATION_MODEL=test-model",
         "LLM_MODERATION_RPM=1000",
-        "LLM_MODERATION_RPD=10000"
+        "LLM_MODERATION_RPD=10000",
+        // Not set up, so that no innings that ends in another test calls the fake AI. SummaryTest has its own.
+        "LLM_SUMMARY_API_KEY="
 })
 public abstract class IntegrationTest {
 

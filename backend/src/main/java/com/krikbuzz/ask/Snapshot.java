@@ -13,7 +13,7 @@ import java.util.List;
  * All data for one answer, as it was right after one ball.
  *
  * @param balls               the balls of the current run up to match.lastSeq(), oldest first
- * @param lastBallOfRunBefore null if there was no run before, or if its balls are deleted
+ * @param lastBallOfRunBefore null if there was no run before
  */
 record Snapshot(MatchRow match, List<Ball> balls, Ball lastBallOfRunBefore) {
 

@@ -76,7 +76,8 @@ class TestFan implements WebSocket.Listener {
 
     /** The next ball, hello or test message. The other types can arrive at any time, so they are skipped. */
     JsonNode next() throws InterruptedException {
-        return nextWhere(type -> !List.of("presence", "over_result", "leaderboard", "commentary").contains(type));
+        return nextWhere(type -> !List.of("presence", "over_result", "leaderboard", "commentary",
+                "innings_summary").contains(type));
     }
 
     /** The next message of this type. All others are skipped. */

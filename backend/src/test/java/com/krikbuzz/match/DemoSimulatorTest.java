@@ -3,7 +3,6 @@ package com.krikbuzz.match;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.krikbuzz.IntegrationTest;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,8 +62,8 @@ class DemoSimulatorTest extends IntegrationTest {
 
     @Test
     void tickBowlsOnlyWithTheLease() {
-        DemoSimulator first = new DemoSimulator(matchService, store, new SimLease(jdbc), 3000);
-        DemoSimulator second = new DemoSimulator(matchService, store, new SimLease(jdbc), 3000);
+        DemoSimulator first = new DemoSimulator(matchService, new SimLease(jdbc));
+        DemoSimulator second = new DemoSimulator(matchService, new SimLease(jdbc));
         long before = store.find("demo").lastSeq();
 
         first.tick();
@@ -79,7 +78,7 @@ class DemoSimulatorTest extends IntegrationTest {
 
     @Test
     void failedTickDoesNotStopTheNextOne() {
-        DemoSimulator simulator = new DemoSimulator(matchService, store, new SimLease(jdbc), 3000);
+        DemoSimulator simulator = new DemoSimulator(matchService, new SimLease(jdbc));
         long before = store.find("demo").lastSeq();
 
         jdbc.execute("ALTER TABLE balls RENAME TO balls_hidden");
@@ -92,40 +91,5 @@ class DemoSimulatorTest extends IntegrationTest {
 
         simulator.tick();
         assertThat(store.find("demo").lastSeq()).isEqualTo(before + 1);
-    }
-
-    @Test
-    void retentionKeepsTheNewestBallsAndTheWholeCurrentRun() {
-        matchService.advanceBall("sandbox");
-        long sandboxBalls = countBalls("sandbox");
-        DemoSimulator simulator = new DemoSimulator(matchService, store, new SimLease(jdbc), 40);
-
-        // Move to ball 10 of a new run: the newest 40 now reach back into the run before.
-        int run = store.find("demo").state().run();
-        while (store.find("demo").state().run() == run) {
-            matchService.advanceBall("demo");
-        }
-        advanceDemo(9);
-        simulator.deleteOldBalls();
-        assertThat(countBalls("demo")).isEqualTo(40);
-
-        // At ball 60 the current run is longer than 40, and all of it stays.
-        advanceDemo(50);
-        simulator.deleteOldBalls();
-        List<Ball> left = store.findBalls("demo", 0, store.find("demo").lastSeq());
-        assertThat(left).hasSize(60).allMatch(ball -> ball.run() == run + 1);
-        assertThat(store.oldestSeq("demo")).isEqualTo(left.getFirst().seq());
-
-        assertThat(countBalls("sandbox")).isEqualTo(sandboxBalls);
-    }
-
-    private void advanceDemo(int balls) {
-        for (int i = 0; i < balls; i++) {
-            matchService.advanceBall("demo");
-        }
-    }
-
-    private long countBalls(String matchId) {
-        return jdbc.queryForObject("SELECT count(*) FROM balls WHERE match_id = ?", Long.class, matchId);
     }
 }

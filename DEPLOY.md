@@ -87,7 +87,7 @@ All settings are in `~/dugout/.env` on the server. Only its owner can read it. A
 
 ### AI provider
 
-There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same six variables, for example `LLM_ASK_MODEL`. `COMMENTARY` has one more, the limit per hour.
+There are four uses: `COMMENTARY`, `SUMMARY`, `ASK` and `MODERATION`. Each has the same six variables, for example `LLM_ASK_MODEL`. `COMMENTARY` and `SUMMARY` have one more, the limit per hour.
 
 | Variable | Meaning |
 |---|---|
@@ -96,9 +96,9 @@ There are three uses: `COMMENTARY`, `ASK` and `MODERATION`. Each has the same si
 | LLM_*_MODEL | Name of the model |
 | LLM_*_REASONING_EFFORT | The lowest setting this model knows (`none` or `low`). Empty: it is not sent. |
 | LLM_*_RPM, LLM_*_RPD | Our own limit of calls per minute and per day. 0 switches the use off. |
-| LLM_COMMENTARY_RPH | Limit per hour, spread evenly. 15, which is also the default, means at most one call every 4 minutes. 0: no limit per hour. |
+| LLM_COMMENTARY_RPH, LLM_SUMMARY_RPH | Limit per hour, spread evenly. The defaults are 15 (at most one call every 4 minutes) and 4 (one every 15 minutes). 0: no limit per hour. |
 
-The values in `.env.example` are for Groq's free plan, which allows 10 calls a minute and 100 a day for each model. That is why each use has a model of its own, and why our limits are 8 and 90.
+The values in `.env.example` are for Groq's free plan, which allows 10 calls a minute and 100 a day for each model. That is why our limits are 8 and 90, and why nearly every use has a model of its own. Only `COMMENTARY` and `SUMMARY` share one, so they share its 100 calls: 60 and 30 a day.
 
 The log line `LLM MODERATION: ok, 260 ms, ...` shows that it works. `LLM COMMENTARY: ok` appears after a wicket or a six, but only while somebody is watching. `LLM ASK: ok` appears after a question that the app's own keywords do not cover, for example one that names a player. `REFUSED` means a wrong key, model or setting.
 
@@ -138,6 +138,24 @@ Measured on the live server with 50 connected fans. Memory is the highest value 
 **Would a second app instance fit?** By these numbers yes, but it was not tried. It would need about 320 MB more, and about 650 MB would stay free. It is not comfortable: if every container used its full limit at the same time, the memory would not be enough, and the server would start to swap. A second instance would survive a crash of the first and could make deploys without a pause. It would not survive the loss of the server, because everything is on this one machine.
 
 This server type may use only about 20% of its CPUs all the time. More than that uses up credits, and with much more load for hours it gets slower or costs extra. The normal load is well below that.
+
+## Disk
+
+Every ball stays in the database. Measured on a laptop with 500,000 balls, which is about 14 days of demo:
+
+| | Size |
+|---|---|
+| Database | 388 MB, about 813 bytes for a ball with its indexes |
+| One backup | 28 MB, made in 8 seconds. A backup of real balls only gave the same 60 bytes for a ball. |
+| Database and 3 backups | about 0.5 GB of the 20 GB disk |
+
+Demo bowls about 34,600 balls a day. So the database grows by about 28 MB a day, or 10 GB a year, and the 3 backups together by about 2 GB a year. The disk would be full after roughly a year. Look at it now and then:
+
+```
+df -h /
+```
+
+If it gets too full, the oldest balls can be moved to a file and deleted. Nothing in the app needs balls of old runs, except the run before the current one.
 
 ## The fan's IP address
 

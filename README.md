@@ -49,11 +49,21 @@ Dugout is a PWA. On Android, Chrome shows a small "Install" button at the top of
 
 - The [service worker](frontend/sw.js) keeps only the files of the UI. It never touches `/api` or `/ws`.
 - The match is saved in IndexedDB after every over and every wicket, when the connection breaks, and when the page is hidden.
-- If the fan was away for more than about 2 hours, the server no longer has all missed balls. The feed then starts again with the newest ones and says so.
+- If the fan was away for more than about 2 hours, more balls were missed than the server sends again (see "Every ball is stored"). The feed then starts again with the newest ones and says so.
 - After a deploy, an open page shows "New version available" with a "Refresh" button, within 5 minutes or as soon as the fan comes back to the app. A normal reload also brings the new version.
 - If a browser has no service workers or no IndexedDB, everything else works as usual.
 
 The app must have been opened once with a network before it works offline.
+
+## Every ball is stored
+
+Every delivery of every run stays in PostgreSQL, with its sequence number. Nothing is deleted.
+
+**A replay has at most the newest 3000 balls**, about 2 hours of the demo match. That is the same for `GET /api/matches/{id}/balls` and for `/ws`. The REST answer has `oldestSeq`, the first ball that a replay can contain. If `since` is lower than `oldestSeq - 1`, some balls are missing in the answer. The WebSocket sends a `reset` message in that case.
+
+**Why this limit?** All fans who reconnect are served from memory, and 3000 balls are the part that is kept there. Without a limit, one request with `since=0` would have to send all balls ever bowled, about 250 MB after two weeks. A fan who was away for more than 2 hours wants the current match and not 24 old ones. The price is that such a client cannot get the older balls through the API, although they are in the database.
+
+Measured with 500,000 stored balls: every query on balls uses an index, and the app loads only the newest 3000 when it starts. The database grows by about 10 GB a year, so the 20 GB disk is enough for roughly a year ([DEPLOY.md](DEPLOY.md#disk)).
 
 ## Ask the match
 
@@ -85,7 +95,7 @@ Every ball has one line of commentary. Most of these lines are **not written liv
 
 **Layer 1: the bank, for every ball.** The bank has 340 lines, all written in advance by AI models. 146 come from two models at Groq (qwen/qwen3.8-27b and openai/gpt-oss-120b), and the coding assistant used for this project wrote the other 194, because the free Groq quota was too small for all of them. Our validator ([LineRules](backend/src/main/java/com/krikbuzz/commentary/LineRules.java)) checked every line, and a test checks them again on every build. There are at least two lines for each of the 88 situations that our ball generator can produce, for example "six with a pull" or "caught off an edge". If a situation ever has no line, a general one for the outcome is used, for example any "four" line. They are all in [bank.json](backend/src/main/resources/commentary/bank.json). When a ball is created, the server picks a line that fits what happened and fills in the names and the zone of that ball. This happens in memory, without any AI call, so the line is already in the ball when it is sent. The same line can come again, but not within 20 balls unless all lines for that situation were just used.
 
-**Layer 2: live lines, for big moments.** After a wicket or a six, and only while somebody is watching, the server asks a model for a new line. The input is the JSON of that one ball. If the answer comes within 3 seconds and passes the checks, it replaces the bank line on every screen, and in the database. With the free quota this is possible at most 90 times a day. The calls are spread out, at most one every 4 minutes (15 an hour), so that a fan who comes later still sees some. Most big moments therefore keep their bank line too.
+**Layer 2: live lines, for big moments.** After a wicket or a six, and only while somebody is watching, the server asks a model for a new line. The input is the JSON of that one ball. If the answer comes within 3 seconds and passes the checks, it replaces the bank line on every screen, and in the database. With the free quota this is possible at most 60 times a day. The calls are spread out, at most one every 4 minutes (15 an hour), so that a fan who comes later still sees some. Most big moments therefore keep their bank line too.
 
 **A ball never waits for the AI.** The live line is asked for after the ball is stored and sent, on a thread of its own. If the AI is slow, down, over its budget or not set up, the bank line stays.
 
@@ -93,7 +103,21 @@ Every ball has one line of commentary. Most of these lines are **not written liv
 
 **What the checks cannot do.** They look for words, they do not understand the sentence. They keep facts right, not style, so a few bank lines sound stiff. A line that swaps the roles of two players who both belong to the ball could pass.
 
-To add lines, write them into `bank.json` and run the tests. A model can write them too: put a key for `LLM_ASK_*` into `.env`, delete the lines you do not like from `bank.json`, and run this in `backend/`. It asks only for situations that have fewer than four lines, so it can be stopped and started again.
+## Innings summary
+
+When an innings ends, a card with exactly 3 highlights appears in the feed. `GET /api/matches/{id}/summary` returns the newest 10.
+
+1. **Java counts the facts** from the stored balls ([InningsFacts](backend/src/main/java/com/krikbuzz/summary/InningsFacts.java)): the total, the top batter, the best bowler, the best over, the biggest partnership, and the turning point. The turning point is the wicket after which the scoring slowed down the most: runs in the 12 balls before it against the 12 balls after it. A very short innings has none.
+2. **Java picks the 3 highlights** and writes a sentence for each. These sentences are true as they are.
+3. **The AI may only say them more nicely.** Its sentence is used only if it contains every fact exactly ("45 runs", "30 balls") and, once those are crossed out, no other number, number word or name is left ([SentenceCheck](backend/src/main/java/com/krikbuzz/summary/SentenceCheck.java)). So "30 runs from 45 balls" is refused too. Each sentence is checked alone, and a refused one is replaced by ours.
+
+The AI is asked only while somebody is watching, and at most 4 times an hour and 30 times a day. An innings ends about 12 times an hour, so **most summaries are our own sentences**. In the JSON, `source` says `ai` or `template` for each of them. All this happens after the last ball was stored, on a thread of its own, so no ball waits for it.
+
+**What can still go wrong.** The check looks for facts, not for style or meaning. A sentence can be stiff, or praise more than the numbers deserve.
+
+## Adding commentary lines
+
+To add lines to the commentary bank, write them into `bank.json` and run the tests. A model can write them too: put a key for `LLM_ASK_*` into `.env`, delete the lines you do not like from `bank.json`, and run this in `backend/`. It asks only for situations that have fewer than four lines, so it can be stopped and started again.
 
 ```
 mvn test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.krikbuzz.commentary.BankGenerator" "-Dexec.classpathScope=test" "-Dexec.args=qwen/qwen3.8-27b none"

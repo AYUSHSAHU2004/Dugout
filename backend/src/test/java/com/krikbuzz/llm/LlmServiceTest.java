@@ -172,5 +172,7 @@ class LlmServiceTest {
         assertThat(LlmSettings.read(env, LlmUse.COMMENTARY).isComplete()).isFalse();
         // This also has to work on a server whose .env does not have the variable yet.
         assertThat(LlmSettings.read(env, LlmUse.COMMENTARY).rph()).isEqualTo(15);
+        assertThat(LlmSettings.read(env, LlmUse.SUMMARY).rph()).isEqualTo(4);
+        assertThat(LlmSettings.read(env, LlmUse.SUMMARY).rpd()).isEqualTo(30);
     }
 }

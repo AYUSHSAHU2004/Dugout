@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 14 is done. Part B (voice "Ask the match") is finished and tested on this laptop (one older backend test fails here because of the clock in Docker, see "Phase 14 Part B decisions"), but not committed and **not deployed yet**. On 27 Dec at 10:47 IST the live site already served the service worker, so Phase 12 and Part A are live.
+Status: Phase 13 Part A (innings summary) and "every ball stays stored" are finished and tested on this laptop, but not committed and **not deployed yet**. Phase 13 Part B (two instances) is open. Phase 14 is done and committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -15,6 +15,9 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] The same on an iPhone in Safari, and in the installed app. Also switch on "Read answers aloud" there, because an iPhone has its own rules for sound.
 - [ ] A real screen reader (TalkBack or VoiceOver) for a few overs. Until now only the texts that it would get were checked.
 - [ ] The backup of the first night: `cat ~/dugout/backup.log` on the server after 3:30 IST
+
+- [ ] After the deploy of Phase 13 Part A: watch the end of an innings on the live link and see the card. In the log, look for "LLM SUMMARY: ok".
+- [ ] The free space on the server: `df -h /`. It could not be checked from here.
 
 ## Phases
 
@@ -32,7 +35,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 10. AI commentary
 - [x] 11. Ask the match
 - [x] 12. Polish
-- [ ] 13. Two instances + innings summary
+- [ ] 13. Part A (innings summary) is done. Part B (two instances) is open.
 - [x] 14. Bonus: Part A (PWA) and Part B (voice). Done before 13, because the prompts came first.
 - [ ] 15. Contract tests
 - [ ] 16. Docs
@@ -55,6 +58,8 @@ Each phase starts only when its prompt is pasted.
 - Phase 12: loading, empty, error and offline states on every tab, accessibility, highlights, an hourly limit for live commentary, cached assets, and browser tests with Playwright; 408 backend, 76 frontend and 14 browser tests in total
 - Phase 14 Part A: installable app with icons, service worker for the files of the UI, saved match in IndexedDB, offline banner, message about a new version, install button; 408 backend, 87 frontend and 22 browser tests in total
 - Phase 14 Part B: voice input in English and Hindi, spoken answers, and Hindi questions in Devanagari for the keyword router; 477 backend, 107 frontend and 25 browser tests in total
+- Every ball stays stored: no more deleting, replay of at most 3000 balls over REST and WebSocket, checked with 500,000 balls
+- Phase 13 Part A: innings summary with 3 highlights, checked AI sentences, GET /summary, the innings_summary message, and the card in the feed; 530 backend, 111 frontend and 25 browser tests in total
 
 ## Decisions
 
@@ -68,7 +73,7 @@ Full wording is in CLAUDE.md.
 - Commentary: a ball already has its bank line. A live line comes as a separate WebSocket message and replaces it. A ball is never resent. Replays include the saved line.
 - Lost commentary: after a reconnect the UI refetches from the last seq before the reconnect - 10, at most 100 balls. It only fills in missing or replaced lines on balls it already has.
 - Commentary bank: a line is picked by what happened on that ball, and only names and the zone are filled in. Bank lines contain no numbers. README must describe the bank and the live LLM layer honestly.
-- Replay size: the newest 3000 demo balls are kept, never deleting the current run. GET /balls also returns oldestSeq and latestSeq.
+- Replay size: every ball stays in the database, and a replay has at most the newest 3000. GET /balls also returns oldestSeq and latestSeq. (Until 27 Dec, older demo balls were deleted.)
 - Admin: one account seeded from env vars. Signup always creates a fan.
 - AI: any OpenAI-compatible provider, with separate settings for commentary, ask and moderation. The app runs without keys.
 - AI limits: a pre-generated AI commentary bank, plus live LLM calls within a budget (Phase 10).
@@ -81,7 +86,8 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Known trade-offs (accepted)
 
-- Replay: the brief asks for every ball after since. Demo balls older than the retained 3000 are deleted, so a client away for more than about 2 hours cannot get them all.
+- Replay: the brief asks for every ball after since. All balls are stored, but a replay has at most the newest 3000, so a client away for more than about 2 hours cannot get them all. oldestSeq shows it.
+- Disk: because nothing is deleted, the 20 GB are full after roughly a year (DEPLOY.md, "Disk").
 - Loop gap: if a chase ends early, fans have under 3 seconds to predict innings 1 over 1 of the next run. Over 2 is still open.
 
 ## Phase 1 decisions
@@ -462,6 +468,68 @@ Unlike the load tests before, the database had no limits and held only a few hun
 
 Screenshots of every tab at 360 and 1280 px are in docs/screenshots. On a wide screen the feed is always visible, so feed-1280 also shows the scorecard.
 
+## Phase 13 decisions
+
+Two tasks came in one prompt: "keep every ball stored", and Part A of Phase 13, the innings summary. Part B (two instances) is open.
+
+**Every ball stays stored**
+
+- The hourly job that deleted old demo balls is gone, and so is DEMO_BALLS_RETAINED. The number 3000 is now one constant, MatchStore.REPLAY_SIZE, used by the ring and by GET /balls.
+- GET /balls returned everything in the database. Now it returns at most the newest 3000, also for sandbox. oldestSeq is the first ball that a replay can contain, not the first one in the database. So a client can still see from it that balls are missing.
+- Balls that the old version deleted on the live server stay lost. From the next deploy on, all are kept.
+- No new index was needed.
+
+Measured with 500,556 balls (5,000 real ones from the generator, copied with new seq and run), PostgreSQL with 384 MB like on the server:
+
+| | Result |
+|---|---|
+| Newest 3000 balls | 7 ms, by primary key |
+| Balls after the last one (asked every 500 ms) | 0.1 ms, by primary key |
+| All balls of the current run (for Ask and the summary) | 4 ms the first time, 0.4 ms after that, by balls_over_idx |
+| Last ball of the run before | 0.3 ms, by balls_over_idx |
+| Oldest seq | 0.5 ms, by primary key |
+| Startup, app with 512 MB and 0.5 CPU | asks for the balls after 497,556 and so loads 3000. 45 s in one run and 32 to 36 s in four others, against 37 s with an empty database. |
+| GET /balls?since=0 | 3000 balls, 1.2 s the first time after the start, then 0.2 s |
+| Database | 388 MB, 813 bytes for a ball with its indexes |
+| Backup | 28 MB in 8 seconds |
+
+At 34,600 balls a day, the database grows by 28 MB a day (10 GB a year) and the 3 backups together by about 6 MB a day (2 GB a year). The free space on the server itself was not checked, because SSH from this network timed out.
+
+**Innings summary**
+
+- The turning point needs a clear rule, so it is: the wicket after which the scoring slowed down the most, comparing the runs of the 12 balls before it and of the 12 balls after it. Without 12 balls on both sides, or if the scoring never slowed down, the innings has none.
+- The total is the head of the card and not one of the 3 highlights.
+- How the 3 are picked: each kind gets 2 points if it is outstanding (30 runs, 3 wickets, a drop of 10 runs, a partnership of 40, an over of 15), 0 if nothing happened, otherwise 1. The 3 with the most points win. With equal points a fixed order decides. Every innings has a batter, an over and a partnership, so there are always 3.
+- Our own sentences say "nobody made more" and not "the most", so they are also true if two players are equal.
+- CLAUDE.md says that AI never writes a number that a user sees as a fact, and the prompt lets it write numbers from the facts. Both hold: the AI can only copy a number together with its unit, exactly as Java wrote it.
+- The prompt asks to check the numbers and names. The check is stricter: every fact must be there, a number belongs to its unit, and words for other claims ("match", "record", "he", "caught") are refused.
+- Exactly one: the primary key (match, run, innings) was already there since Phase 1, and the insert does nothing if the row exists. Only the instance whose insert worked sends it. At the start, the app makes the summary of the newest finished innings if it is missing. No balls are bowled while the app is down, so no other one can be missing.
+- No migration was needed.
+- While the fan has scrolled down, a new card waits like the new balls do, so nothing moves.
+- Groq's free plan has no fourth model that fits. So the summary shares the model of the commentary, and the two share its 100 calls a day: 60 for commentary and 30 for summaries.
+
+**Real sentences from Groq** (openai/gpt-oss-20b), 9 calls through the app, 0.4 to 2.2 seconds each. In the first round, 12 of 12 sentences passed the check, but some were not right: "the best bowling of the match" (the facts are only about the innings) and "runs fell to 30 runs in the 12 balls before and 19 runs in the 12 balls after". So "match" and "total" are now refused, and both numbers of the turning point are one fact. In the second round 14 of 15 were used, and all 14 were right. One reads badly ("Max Nettle dismissal saw runs drop").
+
+**Load test**, app with 512 MB and 0.5 CPU, database with 384 MB and 500,000 balls, 50 clients for 60 seconds, 10 of them offline for 15 seconds. An innings ended in the middle, and a fake AI wrote its summary.
+
+| | Limit | Result |
+|---|---|---|
+| Slowest ball | 1000 ms | 262 ms (p50 13, p95 76) |
+| Longest wait between balls | 3 s | 2.7 s |
+| Peak memory | 420 MB | 287 MB |
+| Missed balls after the reconnect | all, first | 6 of 6 for all 10 clients |
+| Restarts | 0 | 0 |
+
+**Tests**:
+
+| Check | Result |
+|---|---|
+| Backend | 529 of 530. Only RateLimiterTest.theWindowSlides failed, the known clock problem of Docker on this laptop (see "Phase 14 Part B decisions"). It also failed when run alone: Redis said 619 ms and the test allows 600. Measured again: the clock in Docker falls about 0.6 s behind in 12 s and then jumps forward by more than a second. The limiter and its test were not changed. |
+| Frontend | 111 of 111, 4 of them new |
+| Playwright, phone and desktop | 25 of 25. None of them is about the new card. It was looked at by hand at 360 px, with no sideways scroll. |
+
+The new backend tests cover: all out, a won chase, a tie, innings of 10 balls and of 1 ball, the turning point, useless answers, invented numbers, wrong names, swapped numbers, no fans, no key, no budget, two instances at once, a crash before the summary was stored, an AI that hangs, and 200 random innings.
+
 ## Phase 14 Part A decisions
 
 - No PWA library. The service worker is under 60 lines (frontend/sw.js), and 15 lines in vite.config.ts put the list of files and the version above it. The version is a hash of the built files, so a deploy that only changes the backend asks nobody to refresh.
@@ -521,9 +589,13 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 ## Known issues
 
+- Phase 13: the check of AI sentences looks for facts, not for meaning or style. A sentence can be stiff, or say that the scoring got faster when it got slower.
+- Phase 13: if storing a summary fails, for example because the database is down for a moment, it is only tried again at the next start of the app, and only for the newest innings.
+- Phase 13: "somebody is watching" counts only the fans on the instance that bowled the last ball. This matters for Part B.
+- Phase 13: the summaries are not saved on the device, so there is no card after opening the app offline.
 - Phase 14: voice was never tried with a real microphone (see OPEN). Firefox has no speech recognition, and there the page says so.
 - Phase 14: Hindi speech writes player names in Devanagari, and those are not found (see Phase 11). Questions about a player work better in English.
-- On this laptop RateLimiterTest.theWindowSlides can fail in a full run, because the clock in Docker runs slow. See "Phase 14 Part B decisions".
+- On this laptop RateLimiterTest.theWindowSlides can fail, in a full run and alone, because the clock in Docker runs slow. See "Phase 14 Part B decisions".
 - Phase 14: how well speech is understood depends on the browser. That is why the text can be edited before it is sent.
 - Phase 14: with a screen reader and "Read answers aloud" both on, an answer is heard twice. It is off by default.
 - Phase 14: only Chrome was tested. iPhones delete the saved data of a website that is not opened for some weeks, but usually not that of an app on the home screen.
@@ -583,7 +655,6 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 - After a crash the app needs about a minute to start on 0.5 CPU, and no balls are bowled in that time.
 
 - Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
-- The WebSocket replays at most the newest 3000 balls (the ring). GET /balls can return a few more, because the database is cleaned up only once an hour and sandbox is never cleaned up.
 
 - Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
 - While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
@@ -600,9 +671,10 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 ## Next
 
-- Commit, push and deploy Phase 14 Part B (DEPLOY.md). Nothing in .env on the server has to change. A deploy stops demo for about 14 seconds.
+- Commit, push and deploy (DEPLOY.md). A deploy stops demo for about 14 seconds.
+- For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
-- Phase 13 (two instances + innings summary), when its prompt is pasted.
+- Phase 13 Part B (two instances), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 
@@ -1007,3 +1079,58 @@ Without the lock, the prediction could read "not started", then the ball could b
 1. *Where does the audio go?* Never to my server. The browser does the recognition, and some browsers, such as Chrome, send the audio to their maker's service for that. I cannot control it, so the page says it next to the button. My server only gets the text, after the fan has seen it and tapped Ask.
 2. *Why translate Hindi word by word, and not ask the LLM?* The free plan has 90 questions a day, and the usual questions should always work. A word list is fast, works without the LLM, and every line can be tested. It can be this simple because the router looks at which words are there, and hardly at their order. If one word is unknown, it does not guess, and the LLM gets the original question.
 3. *What happens if an old recognition still sends words after the fan has started typing?* They are ignored. useListening keeps the one recognition that may change the text in a ref, and every event first checks that it comes from that one. Typing, sending and leaving the tab clear the ref. A test sends such a late word.
+
+## EXPLAIN: every ball stays stored
+
+**What was built.** Old balls are not deleted any more. A fan who was away still gets at most the newest 3000.
+
+**The files.**
+
+- MatchStore.REPLAY_SIZE: the 3000, in one place.
+- MatchController.balls(): works out where the replay begins.
+- MatchFeed: the ring in memory, with the same 3000.
+- DemoSimulator: lost its delete job.
+
+**How the data flows.**
+
+1. advanceBall stores a ball. Nothing removes it later.
+2. The ball also goes into the ring. When the ring has more than 3000, the oldest one drops out of memory, but not out of the database.
+3. GET /balls?since=5 with 10,000 balls stored: the replay begins at 7001. The query asks for seq > 7000, and the answer has oldestSeq 7001. The caller sees that 6 to 7000 are missing.
+4. On /ws the same fan gets a reset message with oldestSeq, and then the 3000 balls.
+5. At the start the app asks only for the balls after "last seq - 3000", so the start does not get slower with the years.
+
+**Questions an interviewer may ask.**
+
+1. *Why store balls that nobody can ask for?* The brief says every delivery is stored. They are the history of the match: a bug in the scoring could be found and repaired with them, and statistics over many runs would be possible. The limit is only about what one request may cost.
+2. *Why does it stay fast with 500,000 rows?* Every query begins with match_id and then seq or run, and there is an index for both. PostgreSQL walks down the index to the first row and reads on from there. It never looks at the old rows, so their number hardly matters.
+3. *When is the disk full?* About 28 MB a day for the database and 6 MB for the 3 backups, so 20 GB last for roughly a year. Before that I would move old runs into a file, or split the table by month, so that a whole month can be dropped at once.
+
+## EXPLAIN: Phase 13 Part A
+
+**What was built.** When an innings ends, a card with the total and 3 highlights appears in the feed. Java works out all facts. The AI may only make the sentences nicer.
+
+**The files**, all in the package summary:
+
+- InningsFacts: counts the facts from the balls.
+- Highlight: writes our sentence for each fact, and picks 3.
+- SentenceCheck: decides whether a sentence by the AI may be used.
+- SummaryWriter: asks the AI, checks each sentence, and fills in ours where needed.
+- InningsSummarizer: starts it all after the last ball, stores and sends the summary.
+- SummaryStore and SummaryController: the table and GET /summary.
+- In the UI: useSummaries.ts and SummaryCard.tsx. Feed.tsx puts the card above the last ball of the innings.
+
+**How the data flows.**
+
+1. advanceBall commits the last ball of an innings and publishes BallCommitted with inningsEnded = true. The ball goes to the fans as always.
+2. InningsSummarizer leaves a task for its own thread and returns at once.
+3. That thread reads the balls of the innings. InningsFacts counts, and Highlight.pickThree picks.
+4. If a fan is watching and the budget allows it, the AI gets the 3 sentences with their facts, and nothing else. It has 5 seconds.
+5. SentenceCheck crosses out the facts in each answer. If a fact was missing, or if a digit, a number word or a name is left, our sentence is used.
+6. The summary is inserted. If the row was already there, it stops here. Otherwise it goes to all fans as innings_summary, through Redis like the chat.
+7. The UI puts the card above the ball afterSeq. After a reconnect it asks GET /summary, so a missed card appears too.
+
+**Questions an interviewer may ask.**
+
+1. *How do you stop the AI from inventing a number?* It never has to know one. It gets finished facts such as "45 runs", and must copy them. I cross them out of its sentence, and any digit or number word that is left means that it added something. Because the unit belongs to the fact, "30 runs from 45 balls" fails as well, although both numbers are real.
+2. *What if the app crashes right after the last ball?* The ball is stored, but the task was only in memory. At the next start the app looks at the newest finished innings and makes its summary if there is none. The primary key makes sure that this can never lead to two.
+3. *Why are most summaries templates?* The free plan has 100 calls a day for a model, and demo ends about 288 innings a day. So I ask only while somebody is watching, at most 4 times an hour. The template is a true sentence with the same facts, so the fan loses style and not information.

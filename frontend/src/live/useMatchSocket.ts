@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
-import type { Ball, ChatMessage, LeaderboardRow, MatchDetails, OverResult } from '../types'
+import type { Ball, ChatMessage, InningsSummary, LeaderboardRow, MatchDetails, OverResult } from '../types'
 import { loadSnapshot } from './snapshot'
 
 export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
@@ -8,6 +8,7 @@ export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 const FIRST_BALLS = 60 // Loaded over REST when the page opens.
 const MAX_BALLS = 600 // Kept in memory. The feed shows fewer.
 const MAX_CHAT = 200
+const MAX_SUMMARIES = 10
 const MAX_REFILL = 100 // After a long time away, only the newest balls are asked for their lines again.
 const FIRST_RETRY_MS = 500
 const MAX_RETRY_MS = 8000
@@ -25,13 +26,14 @@ export function useMatchSocket(matchId: string) {
   const [status, setStatus] = useState<Status>('connecting')
   const [hasConnected, setHasConnected] = useState(false)
   const [caughtUp, setCaughtUp] = useState(0) // How many missed balls just arrived. 0 hides the notice.
-  const [skipped, setSkipped] = useState(false) // The missed balls are no longer on the server.
+  const [skipped, setSkipped] = useState(false) // The missed balls are too old for a replay.
   const [fans, setFans] = useState<number | null>(null)
   const [error, setError] = useState<ApiError | null>(null) // Why the first load failed.
   const [connections, setConnections] = useState(0) // Goes up with every hello.
   const [overResult, setOverResult] = useState<OverResult | null>(null) // The newest one.
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[] | null>(null) // The newest one.
   const [chat, setChat] = useState<ChatMessage[]>([]) // The newest ones since the page was opened.
+  const [summaries, setSummaries] = useState<InningsSummary[]>([]) // The newest ones since the page was opened.
   const [updatedAt, setUpdatedAt] = useState(0) // The last time when nothing was missing.
   const [showsSaved, setShowsSaved] = useState(false) // The match on screen is the one saved on this device.
   const lastSeq = useRef(0)
@@ -211,11 +213,14 @@ export function useMatchSocket(matchId: string) {
         case 'chat':
           setChat((messages) => [...messages, message].slice(-MAX_CHAT))
           break
+        case 'innings_summary':
+          setSummaries((known) => [...known, message].slice(-MAX_SUMMARIES))
+          break
         case 'presence':
           setFans(message.count)
           break
         case 'reset':
-          // The balls after lastSeq are deleted on the server.
+          // The balls after lastSeq are too old, so the server does not send them any more.
           startOver()
           break
         // Any other type is for a later version of the app.
@@ -366,7 +371,7 @@ export function useMatchSocket(matchId: string) {
 
   return {
     balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard, chat,
-    updatedAt,
+    summaries, updatedAt,
     offline: status === 'offline' || showsSaved,
     retry: () => retryNow.current(),
   }

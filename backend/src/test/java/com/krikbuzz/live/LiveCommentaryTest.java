@@ -202,7 +202,7 @@ class LiveCommentaryTest extends IntegrationTest {
             FakeLlmClient client = new FakeLlmClient();
             LiveCommentary live = new LiveCommentary(feeds, TestLlm.service(client, settings), check, store,
                     publisher, json);
-            live.onBallCommitted(new BallCommitted(ball, null));
+            live.onBallCommitted(new BallCommitted(ball, null, false));
             Thread.sleep(200);
             assertThat(client.requests).isEmpty();
             assertThat(sourceOf(ball)).isEqualTo("bank");
@@ -210,7 +210,7 @@ class LiveCommentaryTest extends IntegrationTest {
         // The same with a key and a budget does call, so the check above means something.
         FakeLlmClient client = new FakeLlmClient();
         new LiveCommentary(feeds, TestLlm.service(client, TestLlm.SETTINGS), check, store, publisher, json)
-                .onBallCommitted(new BallCommitted(ball, null));
+                .onBallCommitted(new BallCommitted(ball, null, false));
         Thread.sleep(200);
         assertThat(client.requests).hasSize(1);
     }

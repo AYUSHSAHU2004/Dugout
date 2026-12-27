@@ -109,6 +109,21 @@ export type LeaderboardAnswer = { leaderboard: LeaderboardRow[]; me?: Leaderboar
 
 export type OverResult = OverRef & { type: 'over_result'; matchId: string; runs: number; bucket: Bucket }
 
+/** afterSeq is the last ball of the innings. source says who wrote the text: the AI or a template. */
+export type InningsSummary = {
+  type: 'innings_summary'
+  matchId: string
+  run: number
+  innings: number
+  afterSeq: number
+  battingTeam: string
+  runs: number
+  wickets: number
+  overs: string
+  outcome: string
+  highlights: { kind: string; text: string; source: 'ai' | 'template' }[]
+}
+
 export type ChatMessage = {
   id: number
   matchId: string

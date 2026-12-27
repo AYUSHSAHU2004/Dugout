@@ -23,6 +23,7 @@ import { useMatchSocket } from './useMatchSocket'
 import { usePredictions } from './usePredictions'
 import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
+import { useSummaries } from './useSummaries'
 
 const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask']
 // The login page sends fans back to the tab they came from.
@@ -41,6 +42,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const userId = session?.user.id
   const chatVisible = chosenTab === 'Chat'
   const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
+  const summaries = useSummaries(matchId, live.connections, live.summaries)
   const ask = useAsk(matchId, session?.token)
   const header = useHeaderHeight(live.details !== null)
   const moment = useBigMoment(live.balls)
@@ -80,7 +82,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   }
 
   const next = scorecard.details.match.nextPrediction
-  const feed = <Feed balls={live.balls} skipped={live.skipped} />
+  const feed = <Feed balls={live.balls} summaries={summaries} skipped={live.skipped} />
   const panels: Record<Tab, ReactNode> = {
     Feed: feed,
     Scorecard: <Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />,

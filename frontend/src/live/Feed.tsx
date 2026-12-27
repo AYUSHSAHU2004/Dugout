@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Ball } from '../types'
+import type { Ball, InningsSummary } from '../types'
 import BallMark from './BallMark'
+import SummaryCard from './SummaryCard'
 import { detailOf, endsOver, headlineOf, kindOf, sameOver } from './ballText'
 
 const MAX_ROWS = 300
 const SCROLLED_DOWN_PX = 100
 
-type Row = { type: 'ball'; ball: Ball } | { type: 'over'; last: Ball; runs: number | null }
+type Row =
+  | { type: 'ball'; ball: Ball }
+  | { type: 'over'; last: Ball; runs: number | null }
+  | { type: 'summary'; summary: InningsSummary }
 
-/** Newest first, with a separator above the last ball of every finished over. */
-export function feedRows(balls: Ball[]): Row[] {
+/**
+ * Newest first, with a separator above the last ball of every finished over, and the summary above the last
+ * ball of an innings. A summary whose ball is not in the list is not shown.
+ */
+export function feedRows(balls: Ball[], summaries: InningsSummary[]): Row[] {
   const rows: Row[] = []
   for (let i = balls.length - 1; i >= 0 && rows.length < MAX_ROWS; i--) {
     const ball = balls[i]
     const next = balls[i + 1]
+    const summary = summaries.find((one) => one.afterSeq === ball.seq)
+    if (summary) rows.push({ type: 'summary', summary })
     if (next ? !sameOver(ball, next) : endsOver(ball)) {
       rows.push({ type: 'over', last: ball, runs: runsInOver(balls, ball) })
     }
@@ -29,12 +38,15 @@ function runsInOver(balls: Ball[], last: Ball): number | null {
   return over.reduce((sum, ball) => sum + ball.runs, 0)
 }
 
-type Props = { balls: Ball[]; skipped: boolean }
+type Props = { balls: Ball[]; summaries: InningsSummary[]; skipped: boolean }
 
-export default function Feed({ balls, skipped }: Props) {
+export default function Feed({ balls, summaries, skipped }: Props) {
   // While the fan reads further down, balls after this seq wait behind a button. null = show everything.
   const [shownUpTo, setShownUpTo] = useState<number | null>(null)
   const newestSeq = useRef(0)
+  // The summaries wait too, because a new card above the fan would push the text down.
+  const shownSummaries = useRef(summaries)
+  if (shownUpTo === null) shownSummaries.current = summaries
 
   useEffect(() => {
     newestSeq.current = balls.at(-1)?.seq ?? 0
@@ -73,13 +85,16 @@ export default function Feed({ balls, skipped }: Props) {
         </div>
       )}
       <ol aria-label="Ball by ball, newest first">
-        {feedRows(visible).map((row) =>
-          row.type === 'over' ? (
-            <OverRow key={`over-${row.last.seq}`} last={row.last} runs={row.runs} />
-          ) : (
-            <BallRow key={row.ball.seq} ball={row.ball} />
-          ),
-        )}
+        {feedRows(visible, shownSummaries.current).map((row) => {
+          switch (row.type) {
+            case 'summary':
+              return <SummaryCard key={`summary-${row.summary.afterSeq}`} summary={row.summary} />
+            case 'over':
+              return <OverRow key={`over-${row.last.seq}`} last={row.last} runs={row.runs} />
+            case 'ball':
+              return <BallRow key={row.ball.seq} ball={row.ball} />
+          }
+        })}
       </ol>
       {skipped && (
         <p className="py-4 text-sm text-haze">

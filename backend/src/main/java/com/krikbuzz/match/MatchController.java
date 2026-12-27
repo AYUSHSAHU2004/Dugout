@@ -43,7 +43,10 @@ public class MatchController {
         }
         // Read the latest seq first and stop there, so that it always matches the last ball in the list.
         long latest = store.find(id).lastSeq();
-        return new BallsResponse(store.findBalls(id, since, latest), store.oldestSeq(id), latest);
+        // Older balls stay in the database but are not sent. oldestSeq says where the replay begins.
+        long beforeReplay = latest - MatchStore.REPLAY_SIZE;
+        long oldest = Math.max(store.oldestSeq(id), beforeReplay + 1);
+        return new BallsResponse(store.findBalls(id, Math.max(since, beforeReplay), latest), oldest, latest);
     }
 
     /** SecurityConfig lets only the admin in. */

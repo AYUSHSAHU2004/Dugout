@@ -61,11 +61,13 @@ class MatchApiTest extends IntegrationTest {
         assertThat(later.balls()).extracting(Ball::seq)
                 .containsExactlyElementsOf(LongStream.rangeClosed(latest - 4, latest).boxed().toList());
         assertThat(later.latestSeq()).isEqualTo(latest);
-        assertThat(later.oldestSeq()).isEqualTo(1);
+        // Other tests bowl in sandbox too, so there can be more balls than one replay holds.
+        long oldest = Math.max(1, latest - 2999);
+        assertThat(later.oldestSeq()).isEqualTo(oldest);
 
         BallsResponse all = balls("");
         assertThat(all.balls()).extracting(Ball::seq)
-                .containsExactlyElementsOf(LongStream.rangeClosed(1, latest).boxed().toList());
+                .containsExactlyElementsOf(LongStream.rangeClosed(oldest, latest).boxed().toList());
 
         assertThat(balls("?since=" + latest).balls()).isEmpty();
     }
