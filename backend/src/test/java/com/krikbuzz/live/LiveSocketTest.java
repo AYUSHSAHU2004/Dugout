@@ -9,6 +9,9 @@ import com.krikbuzz.match.DeliveryGenerator;
 import com.krikbuzz.match.MatchService;
 import com.krikbuzz.match.MatchStore;
 import com.krikbuzz.prediction.OverScorer;
+import java.io.DataInputStream;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -219,6 +222,28 @@ class LiveSocketTest extends IntegrationTest {
         assertThat(leaderboard.get("matchId").asString()).isEqualTo(SANDBOX);
         assertThat(leaderboard.get("leaderboard").isArray()).isTrue();
         fan.close();
+    }
+
+    /** By hand, because the WebSocket client of Java cannot ask for compression. Every browser does. */
+    @Test
+    void theServerDoesNotAgreeToCompression() throws Exception {
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.setSoTimeout(10_000);
+            socket.getOutputStream().write(("GET /ws?matchId=sandbox HTTP/1.1\r\n"
+                    + "Host: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                    + "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                    + "Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+
+            DataInputStream in = new DataInputStream(socket.getInputStream());
+            StringBuilder answer = new StringBuilder();
+            while (answer.indexOf("\r\n\r\n") < 0) {
+                answer.append((char) in.readUnsignedByte());
+            }
+            assertThat(answer.toString()).startsWith("HTTP/1.1 101").doesNotContainIgnoringCase("Sec-WebSocket-Extensions");
+            // hello is one whole text message. If it were compressed, this byte would be 0xC1.
+            assertThat(in.readUnsignedByte()).isEqualTo(0x81);
+        }
     }
 
     @Test

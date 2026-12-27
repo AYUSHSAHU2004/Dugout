@@ -1,18 +1,21 @@
 package com.krikbuzz.live;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.concurrent.Executors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
-import org.springframework.http.server.ServerHttpRequest;
-import org.springframework.web.socket.WebSocketExtension;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+import org.springframework.web.socket.server.HandshakeHandler;
 import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
 @Configuration
@@ -27,18 +30,29 @@ public class LiveConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        HandshakeHandler handshake = new DefaultHandshakeHandler();
         registry.addHandler(handler, "/ws")
                 // The feed is public and uses no cookies, so other sites may read it too.
                 .setAllowedOriginPatterns("*")
-                .setHandshakeHandler(new NoCompressionHandshakeHandler());
+                .setHandshakeHandler((request, response, socketHandler, attributes) -> handshake.doHandshake(
+                        new ServletServerHttpRequest(new NoCompressionRequest(
+                                ((ServletServerHttpRequest) request).getServletRequest())),
+                        response, socketHandler, attributes));
     }
 
-    /** Compression would do the same work again for every fan and keep a buffer in memory for each. */
-    private static class NoCompressionHandshakeHandler extends DefaultHandshakeHandler {
+    /**
+     * Compression would do the same work again for every fan and keep a buffer in memory for each.
+     * Tomcat has no setting for it and agrees whenever a browser asks. So it does not get to see the question.
+     */
+    private static class NoCompressionRequest extends HttpServletRequestWrapper {
+        NoCompressionRequest(HttpServletRequest request) {
+            super(request);
+        }
+
         @Override
-        protected List<WebSocketExtension> filterRequestedExtensions(ServerHttpRequest request,
-                List<WebSocketExtension> requested, List<WebSocketExtension> supported) {
-            return List.of();
+        public Enumeration<String> getHeaders(String name) {
+            return name.equalsIgnoreCase("Sec-WebSocket-Extensions")
+                    ? Collections.emptyEnumeration() : super.getHeaders(name);
         }
     }
 

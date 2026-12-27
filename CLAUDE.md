@@ -47,6 +47,7 @@ External tests use it. Never rename a path, field or status code.
 - `GET /api/matches/{id}` -> 200, the full scorecard of the current run
 - `GET /api/matches/{id}/balls?since=<seq>` -> 200 `{"balls":[...],"oldestSeq":<seq>,"latestSeq":<seq>}` ascending by seq, only seq > since, and at most the newest 3000 balls. since=0 returns all of those. oldestSeq is the first ball that can be replayed.
 - `GET /api/matches/{id}/overs` -> 200 `{"run":7,"lastSeq":<seq>,"innings":[{"innings":1,"battingTeam":"..","target":null,"overs":[{"over","runs","wickets","extras","legalBalls","totalRuns","totalWickets"}]}]}`, the overs of the current run, also an unfinished one. The totals always equal the scorecard.
+- `GET /api/matches/{id}/scorecard?atSeq=<seq>` -> 200, the scorecard as it was after that ball, in the same form as `GET /api/matches/{id}`. 400 if atSeq is not a ball of the current run.
 - `WS /ws?matchId=<id>&since=<seq>`
 - `POST /api/matches/{id}/predictions` `{innings,over,bucket}`, bucket is `"0-5"` | `"6-10"` | `"11+"` -> 201
 - `GET /api/matches/{id}/leaderboard` -> 200 `{"leaderboard":[...]}`
@@ -55,7 +56,7 @@ External tests use it. Never rename a path, field or status code.
 - `GET /api/matches/{id}/summary` -> 200 `{"summaries":[...]}`, the newest 10 innings summaries, oldest first, each in the form of the innings_summary message
 - `POST /api/matches/{id}/ask` `{question}` -> 200 `{"answer":"..."}`
 - `POST /api/matches/{id}/simulate` optional body `{"count":1..36}`, default 1 -> 200 `{"balls":[...]}`, the created balls in the normal ball JSON. Admin only.
-- GET endpoints (including GET chat and GET overs), /ask and /ws are public. Predictions and posting chat need a Bearer token.
+- GET endpoints (including GET chat, GET overs and GET scorecard), /ask and /ws are public. Predictions and posting chat need a Bearer token.
 - Errors are always `{"error":"CODE","message":"human text"}`:
 
 | Status | Meaning |

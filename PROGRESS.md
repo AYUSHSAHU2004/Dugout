@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is finished, but not committed.
+Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is committed. Turning off the compression of /ws is finished, but not committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -149,7 +149,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 - A fan who falls more than 3000 balls behind while connected also gets a reset, because the check is inside the sending loop.
 - Each ball is published to Redis on its own virtual thread. With Redis down a publish waits 2 seconds, and that must not slow down the match. Messages can then arrive in the wrong order, which the ingest rule handles.
 - If Redis is down when the app starts, the app starts anyway and tries to listen again every 5 seconds.
-- WebSocket compression is off. It would compress the same ball again for every fan and keep a buffer in memory for each.
+- WebSocket compression is off. It would compress the same ball again for every fan and keep a buffer in memory for each. Until 27 Dec this was only meant to be so and it was on: see "WebSocket compression".
 - /ws accepts connections from any website. The feed is public and uses no cookies, so there is nothing to steal.
 - A since that is not a whole number, is negative, or is too big for a 64-bit number is closed with 4400. A matchId that is missing is closed with 4404.
 - The server closes a fan with 1001 when nothing was heard for 60 seconds.
@@ -701,6 +701,21 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 **Size of the first answer.** Whoever opens the app again can get up to 3000 balls at once. Measured on the live server on 27 Dec: 1,526,698 bytes of JSON, and over the network 160,623 to 167,656 bytes with zstd and 165,854 with gzip. The first 60 balls are 4,487 bytes. The "encode" in the Caddyfile already does this, so nothing was changed.
 
+## WebSocket compression
+
+- It was on by mistake until 27 Dec. LiveConfig gave Tomcat an empty list of extensions, but Tomcat 11 then takes its own list, which has permessage-deflate. It has no setting to turn that off.
+- Now LiveConfig hides the header Sec-WebSocket-Extensions from Tomcat, so Tomcat never sees that the browser asked.
+- LiveSocketTest.theServerDoesNotAgreeToCompression asks for it in a real handshake. It failed before the change.
+- The price, measured on the live server before the change, by connecting with and without compression: a replay of 2990 balls over /ws is 1,533,813 bytes instead of 185,633, and one of 60 balls 33,340 instead of 6,000. This is only for a page that was open and reconnects. When the app is opened again, the missed balls come from GET /balls, which Caddy still compresses.
+- Load test with 50 clients, on this laptop, script and app both in Docker. In both runs there was no gap or duplicate, and all 10 clients that went offline got their 6 missed balls first.
+
+| Run | p50 | p95 | max | Longest wait for a ball | Result |
+|---|---|---|---|---|---|
+| 1 | 14 ms | 161 ms | 446 ms | 3297 ms | Failed: the limit for the wait is 3000 ms |
+| 2 | 11 ms | 21 ms | 36 ms | 2529 ms | Passed |
+
+In run 1 the late ball was already late in the database: it was committed 3292 ms after the one before. So it was bowled late and not sent late. Why it was bowled late is not known. It was in the first minute after the start of the app.
+
 ## Time machine decisions
 
 - There is no second scoring. Ball.delivery() turns a stored ball back into what ScoreEngine needs, and the engine starts the run again from its first ball.
@@ -724,7 +739,7 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 ## Known issues
 
-- /ws is compressed (permessage-deflate), although LiveConfig tries to turn that off and "Phase 5 decisions" says it is off. Seen on the live server on 27 Dec: the first byte of a message is c1, which marks a compressed one. An empty list of extensions makes Tomcat use its own. The load tests measured it like this, so it is no new problem. Not changed, because it is part of how balls are sent.
+- /ws is not compressed, so a page that was open and reconnects after a long time gets more bytes: see "WebSocket compression".
 - Time machine: on a phone, whoever goes to another tab comes back to the live scorecard.
 - Time machine: if the match ends before a scorecard is loaded, that scorecard cannot be loaded any more. The page says so.
 - Catch me up: two short breaks one after the other, for example 4 balls each, show no card. Each of them alone is too short.
