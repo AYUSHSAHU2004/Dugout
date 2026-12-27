@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
 import type { Ball, ChatMessage, InningsSummary, LeaderboardRow, MatchDetails, OverResult } from '../types'
+import { isHighlight } from './bigMoment'
 import { loadLastSeen } from './lastSeen'
 import { loadSnapshot } from './snapshot'
 
@@ -24,6 +25,8 @@ const SLOW_LOAD_MS = 3000
 /** Loads the recent balls of a match and keeps them up to date over the WebSocket. */
 export function useMatchSocket(matchId: string) {
   const [balls, setBalls] = useState<Ball[]>([]) // Oldest first.
+  // The newest four, six or wicket that came live. Not set by the balls of a replay or a catch-up.
+  const [liveMoment, setLiveMoment] = useState<Ball | null>(null)
   const [details, setDetails] = useState<MatchDetails | null>(null)
   const [status, setStatus] = useState<Status>('connecting')
   const [hasConnected, setHasConnected] = useState(false)
@@ -260,6 +263,7 @@ export function useMatchSocket(matchId: string) {
       if (ball.seq <= lastSeq.current) return
       highestSeen = Math.max(highestSeen, ball.seq)
       if (ball.seq === lastSeq.current + 1) {
+        if (!catchingUp && isHighlight(ball)) setLiveMoment(ball)
         addBall(ball)
       } else {
         fillGap()
@@ -376,8 +380,8 @@ export function useMatchSocket(matchId: string) {
   }, [matchId])
 
   return {
-    balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard, chat,
-    summaries, updatedAt,
+    balls, liveMoment, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult,
+    leaderboard, chat, summaries, updatedAt,
     offline: status === 'offline' || showsSaved,
     retry: () => retryNow.current(),
   }

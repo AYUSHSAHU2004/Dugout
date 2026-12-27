@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { setInUse } from './crowdSound'
 
 const STARTS_WITHIN_MS = 5_000
 const NO_VOICE =
@@ -63,6 +64,12 @@ export function useReadAloud() {
   function prepare() {
     speechSynthesis.speak(new SpeechSynthesisUtterance(''))
   }
+
+  // The crowd of the stadium mode is silent while an answer or the radio is spoken.
+  useEffect(() => {
+    setInUse('voice', speaking)
+    return () => setInUse('voice', false)
+  }, [speaking])
 
   // Silent when the fan goes to another tab, and when the page is closed.
   useEffect(() => {

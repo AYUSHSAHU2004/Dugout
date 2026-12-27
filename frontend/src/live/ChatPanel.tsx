@@ -14,7 +14,7 @@ export default function ChatPanel({ matchId, chat, userId, offline }: Props) {
     // The 6 rem are the bar with the logo and the line above the chat. A wide screen has the tabs there too.
     <section
       aria-label="Fan chat"
-      className="flex h-[calc(100dvh-var(--header-height)-6rem-env(safe-area-inset-bottom))] min-h-72 flex-col lg:h-[calc(100dvh-var(--header-height)-9rem)]"
+      className="flex h-[calc(100dvh-var(--header-height)-7rem-env(safe-area-inset-bottom))] min-h-72 flex-col lg:h-[calc(100dvh-var(--header-height)-10rem)]"
     >
       {chat.loadError && (
         <ErrorBox text={`Could not load the chat. ${chat.loadError.message}`} onRetry={chat.reload} />

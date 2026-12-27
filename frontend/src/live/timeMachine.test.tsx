@@ -56,9 +56,11 @@ function detailsAt(seq: number): MatchDetails {
   return { ...makeDetails(seq), scorecard: [{ ...card, innings: 1 }, { ...card, innings: 2 }] }
 }
 
+const onLookBack = vi.fn()
+
 /** The live feed has only the newest balls. */
 const machine = (balls = stored.slice(-5), offline = false) => (
-  <TimeMachine matchId="demo" balls={balls} details={detailsAt(20)} offline={offline} onOpen={() => {}}>
+  <TimeMachine matchId="demo" balls={balls} details={detailsAt(20)} offline={offline} onOpen={() => {}} onLookBack={onLookBack}>
     <p>The live scorecard</p>
   </TimeMachine>
 )

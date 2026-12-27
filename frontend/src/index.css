@@ -105,6 +105,23 @@
   animation: wipe 1300ms ease-in-out;
 }
 
+/* Comes and goes once, slowly. Hidden before and after that. */
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  60% {
+    opacity: 1;
+  }
+}
+
+@utility animate-glow {
+  opacity: 0;
+  animation: glow 1200ms ease-in-out;
+}
+
 /* The match story. The page behind it must not scroll away. */
 html:has(.story[open]) {
   overflow: hidden;

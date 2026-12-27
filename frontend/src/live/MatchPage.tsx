@@ -16,6 +16,7 @@ import PredictPanel from './PredictPanel'
 import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
 import ScorecardTab from './ScorecardTab'
+import StadiumSwitch from './StadiumSwitch'
 import StatusPill from './StatusPill'
 import StoryButton from './StoryButton'
 import StoryDialog from './StoryDialog'
@@ -36,6 +37,7 @@ import { usePredictions } from './usePredictions'
 import { usePulse } from './usePulse'
 import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
+import { useStadium } from './useStadium'
 import { useStory } from './useStory'
 import { useSummaries } from './useSummaries'
 
@@ -69,6 +71,8 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const tab = isDesktop && chosenTab === 'Feed' ? 'Scorecard' : chosenTab
   const lastStory = useStory(matchId, live.balls, scorecard.details, tab === 'Scorecard', offline)
   const { story, opened } = lastStory
+  const [lookingBack, setLookingBack] = useState(false)
+  const stadium = useStadium(live.liveMoment, lookingBack || opened !== null)
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
 
@@ -123,7 +127,14 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           story && <StoryButton story={story} title="Last match: see the story" onOpen={lastStory.open} className="mb-4" />
         }
         table={
-          <TimeMachine matchId={matchId} balls={live.balls} details={scorecard.details} offline={offline} onOpen={insights.open}>
+          <TimeMachine
+            matchId={matchId}
+            balls={live.balls}
+            details={scorecard.details}
+            offline={offline}
+            onOpen={insights.open}
+            onLookBack={setLookingBack}
+          >
             <Scorecard details={scorecard.details} onOpen={insights.open} error={scorecard.error} onRetry={scorecard.retry} />
           </TimeMachine>
         }
@@ -190,6 +201,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           details={scorecard.details}
           pill={pill}
           highlight={moment && isHighlight(moment) && moment.seq === live.balls.at(-1)?.seq ? moment : null}
+          stadium={stadium}
         />
         {!isDesktop && tabBar}
       </div>
@@ -199,9 +211,12 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           <OfflineBanner updatedAt={live.updatedAt} />
         ) : (
           // As high as the banner, also without a text, so that the tab below it does not jump.
-          <p className="min-h-7 pt-2 text-xs text-haze">
-            {live.fans !== null && (live.fans === 1 ? '1 fan is watching' : `${live.fans} fans are watching`)}
-          </p>
+          <div className="flex h-11 items-center justify-between gap-3">
+            <p className="text-xs text-haze">
+              {live.fans !== null && (live.fans === 1 ? '1 fan is watching' : `${live.fans} fans are watching`)}
+            </p>
+            <StadiumSwitch stadium={stadium} />
+          </div>
         )}
         {matchId === 'sandbox' && session?.user.role === 'admin' && (
           <BowlPanel matchId={matchId} session={session} onExpired={onExpired} />
@@ -266,7 +281,7 @@ function Loading() {
           </div>
           <div className="h-11 lg:hidden" />
         </div>
-        <div className="mx-auto max-w-6xl px-4 pt-7">
+        <div className="mx-auto max-w-6xl px-4 pt-11">
           {[1, 2, 3, 4, 5].map((row) => (
             <div key={row} className="flex gap-3 border-b border-line/60 py-3">
               <div className="size-11 rounded-full bg-line" />

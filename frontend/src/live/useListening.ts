@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { setInUse } from './crowdSound'
 
 /** The part of the browser's speech recognition that is used here. TypeScript does not know it. */
 type Recognition = {
@@ -79,6 +80,13 @@ export function useListening(onText: (text: string) => void) {
     setState('idle')
     setProblem(null)
   }
+
+  // The crowd of the stadium mode is silent for as long as the microphone is on.
+  const micOn = state === 'starting' || state === 'listening'
+  useEffect(() => {
+    setInUse('microphone', micOn)
+    return () => setInUse('microphone', false)
+  }, [micOn])
 
   // The panel is gone when the fan looks at another tab. The microphone must not stay on then.
   useEffect(() => () => {

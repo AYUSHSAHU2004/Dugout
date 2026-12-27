@@ -1,7 +1,7 @@
 import type { Ball } from '../types'
 import { kindOf } from './ballText'
 
-const LOOKS: Record<string, { word: string; style: string }> = {
+export const LOOKS: Record<string, { word: string; style: string }> = {
   wicket: { word: 'WICKET', style: 'bg-ball text-ink' },
   six: { word: 'SIX', style: 'bg-light text-ink' },
   four: { word: 'FOUR', style: 'bg-night border-y-4 border-light text-light' },

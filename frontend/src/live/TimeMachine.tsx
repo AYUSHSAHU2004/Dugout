@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import ErrorBox from '../ErrorBox'
 import type { Ball, MatchDetails } from '../types'
 import Scorecard from './Scorecard'
@@ -7,18 +7,19 @@ import { usePastScorecard } from './usePastScorecard'
 import type { Subject } from './useInsights'
 import { useRunBalls } from './useRunBalls'
 
-/** details is the live scorecard, and children shows it. */
+/** details is the live scorecard, and children shows it. onLookBack hears if the fan is looking at an older ball. */
 type Props = {
   matchId: string
   balls: Ball[]
   details: MatchDetails
   offline: boolean
   onOpen: (subject: Subject) => void
+  onLookBack: (lookingBack: boolean) => void
   children: ReactNode
 }
 
 /** A slider over all balls of the current run. At its right end it shows the live scorecard. */
-export default function TimeMachine({ matchId, balls, details, offline, onOpen, children }: Props) {
+export default function TimeMachine({ matchId, balls, details, offline, onOpen, onLookBack, children }: Props) {
   const [viewed, setViewed] = useState<Ball | null>(null) // null: live.
   const { runBalls, error, retry } = useRunBalls(matchId, balls, details, offline)
   const box = useRef<HTMLDivElement>(null)
@@ -26,6 +27,12 @@ export default function TimeMachine({ matchId, balls, details, offline, onOpen, 
   const newMatch = viewed !== null && viewed.run !== latest?.run
   // The server knows only the balls of the current run.
   const past = usePastScorecard(matchId, newMatch ? null : (viewed?.seq ?? null), offline)
+
+  const lookingBack = viewed !== null
+  useEffect(() => {
+    onLookBack(lookingBack)
+    return () => onLookBack(false) // The fan went to another tab.
+  }, [lookingBack])
 
   if (!latest) return children // The live scorecard says that no ball has been bowled yet.
 

@@ -10,7 +10,7 @@ export function timeText(time: number, now = new Date()): string {
 export default function OfflineBanner({ updatedAt }: { updatedAt: number }) {
   return (
     // From edge to edge, and exactly as high as the line about the fans, so that nothing below it moves.
-    <p className="-mx-4 h-7 bg-light px-4 text-sm leading-7 font-bold text-ink">
+    <p className="-mx-4 h-11 bg-light px-4 text-sm leading-11 font-bold text-ink">
       Offline, last updated {timeText(updatedAt)}
     </p>
   )

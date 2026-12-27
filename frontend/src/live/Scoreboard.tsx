@@ -2,12 +2,14 @@ import type { ReactNode } from 'react'
 import type { Ball, MatchDetails } from '../types'
 import BallMark from './BallMark'
 import Highlight from './Highlight'
+import StadiumGlow from './StadiumGlow'
 import { requiredRate, sameOver } from './ballText'
+import type { Stadium } from './useStadium'
 
-/** highlight is the four, six or wicket to celebrate, if there is one right now. */
-type Props = { balls: Ball[]; details: MatchDetails; pill: ReactNode; highlight: Ball | null }
+/** highlight is the four, six or wicket to celebrate, if there is one right now. In the stadium mode it glows instead. */
+type Props = { balls: Ball[]; details: MatchDetails; pill: ReactNode; highlight: Ball | null; stadium: Stadium }
 
-export default function Scoreboard({ balls, details, pill, highlight }: Props) {
+export default function Scoreboard({ balls, details, pill, highlight, stadium }: Props) {
   const latest = balls.at(-1)
   // The score is always the server's own, taken from the latest ball.
   const score = latest?.score ?? details.match.score
@@ -53,7 +55,8 @@ export default function Scoreboard({ balls, details, pill, highlight }: Props) {
 
         <div className="relative mt-2 lg:mt-0 lg:w-[26rem]">
           {/* The key starts the animation again for the next one. */}
-          {highlight && <Highlight key={highlight.seq} ball={highlight} />}
+          {highlight && !stadium.on && <Highlight key={highlight.seq} ball={highlight} />}
+          {stadium.glow && <StadiumGlow key={stadium.glow.seq} ball={stadium.glow} onEnd={stadium.endGlow} />}
           {result ? (
             <p className="min-h-8.5 text-sm leading-tight font-bold">{result}</p>
           ) : (
