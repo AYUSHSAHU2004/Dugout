@@ -130,6 +130,25 @@ In the Ask tab, tap **Speak**, choose English or हिन्दी, and ask. Th
 - Hindi questions are turned [word by word](backend/src/main/java/com/krikbuzz/ask/Hindi.java) into the Hinglish that the keyword router knows, without any AI. Player names in Hindi letters are not found.
 - The tests use a fake speech API. They show that every state works, not how well a browser understands speech.
 
+### Audio tab
+
+A cricket radio for fans who cannot look at the screen. Nothing plays before a tap on **Start radio**.
+
+- It speaks only wickets, fours, sixes and the score at the end of each over. Every sentence is put together in the browser from the result, the commentary and the score of that ball. There is no extra request and no AI call.
+- It never falls behind the match. While it speaks, only one item waits: the newest wicket, otherwise the newest other item. News that is more than 6 balls old is dropped. A wicket interrupts a four, a six or an over end.
+- **Speak** asks a question by voice, through the same `/ask` as the Ask tab. Here the question is sent by itself when the fan stops talking, and the answer is spoken. The radio is silent from the tap until the answer is over. This also works while the radio is off.
+- Mute, speed and the language of the questions are remembered on the device. Captions show what is said, also when it is muted.
+- The voice is the one of the browser, and all speech is in English. It stops when the fan opens another tab or locks the phone, and the page says so.
+
+## Share a moment
+
+Wickets, fours, sixes and the innings summary have a Share button in the feed. It draws a picture in the browser, with a canvas and without the server, so it also works offline.
+
+- Everything on the picture comes from that ball or summary. Only the name of the second team comes from the match, because a ball does not have it.
+- Every picture and every text says that it is a simulated demo match.
+- Long names and lines are wrapped and get smaller until they fit.
+- A phone opens its own share sheet. A computer, or a phone that cannot share pictures, gets "Download picture" and "Copy text". If the picture cannot be made, the text is shared alone.
+
 ## AI commentary
 
 Every ball has one line of commentary. Most of these lines are **not written live**. There are two layers.

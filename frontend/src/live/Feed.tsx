@@ -3,9 +3,11 @@ import { flushSync } from 'react-dom'
 import type { Ball, InningsSummary } from '../types'
 import BallMark from './BallMark'
 import CatchUpCard from './CatchUpCard'
+import ShareButton from './ShareButton'
 import SummaryCard from './SummaryCard'
 import { detailOf, endsOver, headlineOf, kindOf, sameOver } from './ballText'
 import type { CatchUp } from './catchUp'
+import { momentOfBall } from './moment'
 
 const MAX_ROWS = 300
 const SCROLLED_DOWN_PX = 100
@@ -44,12 +46,13 @@ function runsInOver(balls: Ball[], last: Ball): number | null {
 type Props = {
   balls: Ball[]
   summaries: InningsSummary[]
+  teams: string[]
   skipped: boolean
   catchUp: CatchUp | null
   onCloseCatchUp: () => void
 }
 
-export default function Feed({ balls, summaries, skipped, catchUp, onCloseCatchUp }: Props) {
+export default function Feed({ balls, summaries, teams, skipped, catchUp, onCloseCatchUp }: Props) {
   // While the fan reads further down, balls after this seq wait behind a button. null = show everything.
   const [shownUpTo, setShownUpTo] = useState<number | null>(null)
   const newestSeq = useRef(0)
@@ -128,11 +131,11 @@ export default function Feed({ balls, summaries, skipped, catchUp, onCloseCatchU
         {feedRows(visible, shownSummaries.current).map((row) => {
           switch (row.type) {
             case 'summary':
-              return <SummaryCard key={`summary-${row.summary.afterSeq}`} summary={row.summary} />
+              return <SummaryCard key={`summary-${row.summary.afterSeq}`} summary={row.summary} teams={teams} />
             case 'over':
               return <OverRow key={`over-${row.last.seq}`} last={row.last} runs={row.runs} />
             case 'ball':
-              return <BallRow key={row.ball.seq} ball={row.ball} />
+              return <BallRow key={row.ball.seq} ball={row.ball} teams={teams} />
           }
         })}
       </ol>
@@ -159,7 +162,7 @@ function OverRow({ last, runs }: { last: Ball; runs: number | null }) {
   )
 }
 
-function BallRow({ ball }: { ball: Ball }) {
+function BallRow({ ball, teams }: { ball: Ball; teams: string[] }) {
   const kind = kindOf(ball)
   const big = kind === 'wicket' || kind === 'six' || kind === 'four'
   return (
@@ -177,18 +180,28 @@ function BallRow({ ball }: { ball: Ball }) {
             {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
           </span>
         </p>
-        <p className="text-sm text-haze">
-          {ball.bowler} to {ball.batter}
-        </p>
-        {/* The facts never depend on the AI line below them. */}
-        {(ball.wicket || ball.commentary === null) && <p className="mt-0.5 text-sm">{detailOf(ball)}</p>}
-        {/* The key makes a replaced line a new element, so it fades in. The feed is no live region, so screen
-            readers do not read every line by themselves. */}
-        {ball.commentary !== null && (
-          <p key={ball.commentary} className="animate-fade mt-0.5 text-sm text-light/90 italic">
-            {ball.commentary}
-          </p>
-        )}
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-haze">
+              {ball.bowler} to {ball.batter}
+            </p>
+            {/* The facts never depend on the AI line below them. */}
+            {(ball.wicket || ball.commentary === null) && <p className="mt-0.5 text-sm">{detailOf(ball)}</p>}
+            {/* The key makes a replaced line a new element, so it fades in. The feed is no live region, so screen
+                readers do not read every line by themselves. */}
+            {ball.commentary !== null && (
+              <p key={ball.commentary} className="animate-fade mt-0.5 text-sm text-light/90 italic">
+                {ball.commentary}
+              </p>
+            )}
+          </div>
+          {big && (
+            <ShareButton
+              label={`Share ${headlineOf(ball)}, ${ball.score.overs} overs`}
+              getMoment={() => momentOfBall(ball, teams)}
+            />
+          )}
+        </div>
       </div>
     </li>
   )

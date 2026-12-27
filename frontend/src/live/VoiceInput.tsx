@@ -1,11 +1,7 @@
 import { useEffect } from 'react'
+import LanguageChoice, { useVoiceLanguage } from './LanguageChoice'
+import MicIcon from './MicIcon'
 import type { SpeechState, useListening } from './useListening'
-import { useSavedChoice } from './useSavedChoice'
-
-const LANGUAGES = [
-  { code: 'en-IN', name: 'English' },
-  { code: 'hi-IN', name: 'हिन्दी' },
-] as const
 
 const STATE_TEXT: Record<SpeechState, string> = {
   idle: '',
@@ -18,7 +14,7 @@ type Props = { listening: ReturnType<typeof useListening>; heard: string; offlin
 
 /** The microphone button with its language. heard is the text in the field, for screen readers. */
 export default function VoiceInput({ listening, heard, offline, onStart }: Props) {
-  const [language, setLanguage] = useSavedChoice('dugout.voice-language', ['en-IN', 'hi-IN'], 'en-IN')
+  const [language, setLanguage] = useVoiceLanguage()
   const { state, problem } = listening
   const active = state === 'starting' || state === 'listening'
 
@@ -53,37 +49,16 @@ export default function VoiceInput({ listening, heard, offline, onStart }: Props
             active ? 'border-ball bg-ball text-ink' : 'border-haze'
           }`}
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 ${active ? 'animate-pulse' : ''}`}>
-            {active ? (
-              <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" />
-            ) : (
-              <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </g>
-            )}
-          </svg>
+          <MicIcon active={active} className="size-5" />
           {active ? 'Stop' : 'Speak'}
         </button>
-        <div role="group" aria-label="Language you speak" className="flex">
-          {LANGUAGES.map(({ code, name }) => (
-            <button
-              key={code}
-              type="button"
-              lang={code}
-              aria-pressed={code === language}
-              onClick={() => {
-                if (active) listening.cancel()
-                setLanguage(code)
-              }}
-              className={`h-11 border px-3 text-sm first:rounded-l-lg last:rounded-r-lg ${
-                code === language ? 'border-light bg-light font-bold text-ink' : 'border-haze text-haze'
-              }`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <LanguageChoice
+          language={language}
+          onSelect={(code) => {
+            if (active) listening.cancel()
+            setLanguage(code)
+          }}
+        />
         <p role="status" data-testid="voice-status" className="text-sm font-bold">
           {STATE_TEXT[state]}
           {state === 'heard' && <span className="sr-only">. The text is: {heard}</span>}

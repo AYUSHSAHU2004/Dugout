@@ -3,6 +3,7 @@ import ErrorBox from '../ErrorBox'
 import { Link } from '../router'
 import type { Session } from '../types'
 import AskPanel from './AskPanel'
+import AudioPanel from './AudioPanel'
 import BowlPanel from './BowlPanel'
 import ChatPanel from './ChatPanel'
 import Charts from './Charts'
@@ -30,7 +31,7 @@ import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
 import { useSummaries } from './useSummaries'
 
-const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask']
+const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask', 'Audio']
 // The login page sends fans back to the tab they came from.
 const TAB_OF_HASH: Record<string, Tab> = { '#predict': 'Predict', '#chat': 'Chat' }
 
@@ -92,6 +93,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     <Feed
       balls={live.balls}
       summaries={summaries}
+      teams={scorecard.details.match.teams}
       skipped={live.skipped}
       catchUp={catchUp}
       onCloseCatchUp={closeCatchUp}
@@ -128,6 +130,14 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     ),
     Chat: <ChatPanel matchId={matchId} chat={chat} userId={userId} offline={offline} />,
     Ask: <AskPanel ask={ask} offline={offline} />,
+    Audio: (
+      <AudioPanel
+        balls={live.balls}
+        score={live.balls.at(-1)?.score ?? scorecard.details.match.score}
+        ask={ask}
+        offline={offline}
+      />
+    ),
   }
 
   const tabBar = <Tabs tabs={tabs} selected={tab} unreadChat={chat.unread} onSelect={selectTab} />

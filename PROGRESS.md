@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the ball every 2 seconds is committed and pushed, and its image is built. The evaluator admin and the check before the deploy are finished, but not committed. **Nothing of 27 Dec after the installable app is deployed yet**: the live version is `e0542a4`.
+Status: everything up to the evaluator admin is committed (`197a1b4`), and its deploy was running in another chat on the evening of 27 Dec. The result of that deploy is not noted here yet. The Audio tab and "Share this moment" are finished, but not committed and not deployed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -21,6 +21,8 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] The first deploy with two instances: afterwards `docker stats` and `free -m` (DEPLOY.md, "Two app instances", says when to go back to one). To measure the pause, let `two-instances.js` run on your computer during the deploy. Nothing about two instances was measured on the server yet.
 - [ ] The charts on a real phone
 - [ ] After the deploy: log in as the evaluator admin and bowl one ball in sandbox
+- [ ] After the deploy of the Audio tab, on a real Android phone and on an iPhone: start the radio, listen for two overs, ask one question in English and one in Hindi, and hear if the radio goes on afterwards. Then lock and unlock the phone. All tests use a fake voice, so nobody has heard it yet.
+- [ ] Share a wicket from a real phone, for example to WhatsApp, and look at the picture there
 - [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
 
 ## Phases
@@ -68,6 +70,8 @@ Each phase starts only when its prompt is pasted.
 - Phase 13 Part B: two app instances behind Caddy, presence as the total of both, a takeover without a pause after a clean stop, a deploy that replaces one instance after the other, and tools/loadtest/two-instances.js; 544 backend, 123 frontend and 27 browser tests in total, with the charts
 - "Catch me up": a card above the feed for a fan who missed 6 or more balls. Only the frontend was changed.
 - Time machine: a slider in the Scorecard tab and GET /api/matches/{id}/scorecard?atSeq=, which shows the scorecard after any ball of the current match
+- Audio tab: a radio for big moments, and questions by voice with a spoken answer. Only the frontend was changed.
+- Share this moment: a picture of a wicket, four, six or innings summary, made in the browser. Only the frontend was changed.
 
 ## Decisions
 
@@ -786,7 +790,47 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 - The live version deletes all but the newest 3000 demo balls at every start, so going back to it would lose balls. Its setting DEMO_BALLS_RETAINED is no way out: with 46,000 balls, 5 requests with since=0 used up its memory. That is why DEPLOY.md copies the balls into a table first.
 - Nothing in the app had to be fixed.
 
+## Audio tab decisions
+
+- It reuses the hooks of the Ask tab: useListening, useReadAloud and useAsk. So its questions are also in the list of the Ask tab, and both share one rate limit.
+- useReadAloud got a speed, a reason when something could not be spoken, and two time limits. A voice that does not start within 5 seconds counts as missing, because some browsers send no event at all then. A voice that never reports its end is stopped, or the radio would be silent for ever.
+- Only one item waits, and never a list. At one ball every 2 seconds a list would only get longer.
+- "More than 6 balls old" is the limit for old news, also for a wicket. It counts mostly after a question or a lost connection.
+- The first words are "Radio on" and the score. So the fan hears at once if the sound works, and an iPhone only allows later speech if the first one comes from a tap.
+- The microphone also works while the radio is off, and the answer is spoken then too, because the fan has tapped for it.
+- After an error of the speech service the question is not sent, because it can be only half of one.
+- An error of a question is spoken too, for a fan who is not looking.
+- While muted, the captions go on. For a screen reader the answer is then read out as text.
+- The number of unread chat messages is now on the corner of the Chat tab. Next to the word there is no room for it at 320 px with six tabs.
+
+## Share this moment decisions
+
+- The ball has only the name of the batting team. The picture shows both teams, so the second name comes from the match that the page already has.
+- The share sheet is only used if the main pointer is a finger. Chrome on Windows has a share sheet too, but a download is more useful there.
+- "Download picture" and "Copy text" are in a dialog and not in the feed row, because the feed moves with every ball.
+- The address on the picture is the one of the page, so on the server it is the real domain.
+- The picture uses the font that the page has already loaded. The first version asked the browser to load it, and that failed offline: it also wanted the files for other alphabets. The tests with a fake canvas did not notice, only real Chrome did.
+
+**Tests** of both, on the final code:
+
+| Check | Result |
+|---|---|
+| Frontend | 183 of 183, 34 of them new, and the type check |
+| Rules broken on purpose (speak while the microphone is on, keep old items, ignore Mute) | each one makes a test fail |
+| Chrome at 320, 360, 390, 768 and 1280 px, with a made-up server and a fake voice | no sideways scroll, the tab bar fits with 99+ unread messages, everything to tap is at least 44 px, no console errors |
+| Axe | no serious or critical issue in the Audio tab (off, listening, answer) and the share dialog |
+| Pictures in Chrome while offline | wicket, six, four and summary made and downloaded. Escape closes the dialog and the focus goes back to the button. |
+| Playwright tests in e2e/ | not run, because they need the whole app in Docker |
+| Backend | not run, because no backend file was changed |
+
 ## Known issues
+
+- Audio tab: never heard on a real phone (see OPEN). Which voice speaks, and how well it says the names, depends on the device.
+- Audio tab: with a screen reader, big moments are heard twice while the radio is on, once from each voice. Mute helps.
+- Audio tab: a live AI line that arrives after the radio has begun to speak is not spoken. The bank line was.
+- Share: a phone that cannot share pictures gets the dialog, also if it could share text.
+- Share: the share sheet itself was only tested with a fake one.
+- The older screenshots in docs/screenshots still show five tabs and no Share button.
 
 - Once, a ball was bowled 3297 ms after the one before, in the first minute after a start (see "WebSocket compression"). The cause is not known. With a ball every 2 seconds there is more room for it.
 - /ws is not compressed, so a page that was open and reconnects after a long time gets more bytes: see "WebSocket compression".
@@ -878,6 +922,7 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
+- Commit the Audio tab and "Share this moment", and deploy them when the other deploy is finished.
 - Commit, push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).

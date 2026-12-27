@@ -45,7 +45,7 @@ function Page() {
   return (
     <>
       <p data-testid="news">{catchUp && spokenText(catchUp)}</p>
-      <Feed balls={live.balls} summaries={[]} skipped={live.skipped} catchUp={catchUp} onCloseCatchUp={close} />
+      <Feed teams={['Team A', 'Team B']} balls={live.balls} summaries={[]} skipped={live.skipped} catchUp={catchUp} onCloseCatchUp={close} />
     </>
   )
 }
