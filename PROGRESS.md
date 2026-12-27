@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 12 (polish) is done on this laptop, but **not deployed yet**. The live site at https://dugout-cricket.duckdns.org still runs Phase 11.
+Status: Phase 14 Part A (PWA with offline scorecard) is done on this laptop, but **not deployed yet**. On 27 Dec at 10:00 IST the live site at https://dugout-cricket.duckdns.org still ran Phase 11, so the next deploy brings Phase 12 and Part A together.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -9,6 +9,8 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] In the UI while logged in: predict an over and chat, with a second browser next to it. Over the API and the WebSocket both work on the live link.
 - [ ] The admin login on the live link, and simulate on sandbox as admin
 - [ ] After the deploy of Phase 12, on a real phone: open the chat, tap the input, and see that it stays above the keyboard. On an iPhone this is the least certain part.
+- [ ] After the deploy, on a real Android phone: the Install button, the icon on the home screen, then flight mode, open the app from the icon, see the banner, go back online
+- [ ] The same on an iPhone: Safari, Share, "Add to Home Screen". The offline part was only checked in Chrome.
 - [ ] A real screen reader (TalkBack or VoiceOver) for a few overs. Until now only the texts that it would get were checked.
 - [ ] The backup of the first night: `cat ~/dugout/backup.log` on the server after 3:30 IST
 
@@ -29,7 +31,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 11. Ask the match
 - [x] 12. Polish
 - [ ] 13. Two instances + innings summary
-- [ ] 14. Bonus
+- [ ] 14. Bonus: Part A (PWA) is done, Part B (voice) is open. Started before 13, because its prompt came first.
 - [ ] 15. Contract tests
 - [ ] 16. Docs
 
@@ -49,6 +51,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 10: a commentary bank for every ball, live AI lines for wickets and sixes, their checks, the commentary message, and the README; 312 backend tests and 60 frontend tests in total
 - Phase 11: "Ask the match" with a keyword router, an LLM that only names the intent, 19 answers written by our code plus the refusal, and the Ask tab; tools/loadtest/ask.js; 405 backend tests and 68 frontend tests in total
 - Phase 12: loading, empty, error and offline states on every tab, accessibility, highlights, an hourly limit for live commentary, cached assets, and browser tests with Playwright; 408 backend, 76 frontend and 14 browser tests in total
+- Phase 14 Part A: installable app with icons, service worker for the files of the UI, saved match in IndexedDB, offline banner, message about a new version, install button; 408 backend, 87 frontend and 22 browser tests in total
 
 ## Decisions
 
@@ -456,8 +459,43 @@ Unlike the load tests before, the database had no limits and held only a few hun
 
 Screenshots of every tab at 360 and 1280 px are in docs/screenshots. On a wide screen the feed is always visible, so feed-1280 also shows the scorecard.
 
+## Phase 14 Part A decisions
+
+- No PWA library. The service worker is under 60 lines (frontend/sw.js), and 15 lines in vite.config.ts put the list of files and the version above it. The version is a hash of the built files, so a deploy that only changes the backend asks nobody to refresh.
+- Pages are loaded from the network first, and from the cache only if there is no answer in 3 seconds, or a 5xx. So a reload always brings the newest version. The more common "cache first" would show the old version until the fan taps Refresh.
+- The message about a new version does not come from the service worker. The page loads "/" again and looks if its own script and style are still named there. That also works in a browser without service workers. It checks every 5 minutes, when the fan comes back to the page, and when the network is back.
+- Nothing reloads by itself, because the fan may be typing.
+- The saved match is only used if the server cannot be reached, or does not answer within 3 seconds. With a network, the page loads as before.
+- "Last updated" is the last moment when no ball was missing, and not the moment of saving. If the page is closed long after the network was lost, the time is still right. If it was another day, the date is there too.
+- The banner stays until the last missed ball is there, not only until the connection is back.
+- It is saved a little more often than asked for: also with the first ball of an over (the scorecard is loaded then anyway) and when the connection breaks.
+- The manifest is called manifest.json and not manifest.webmanifest, because Spring does not know the type of the second one. Browsers accept both.
+- Offline, guests see that predictions and chat need internet instead of a login button that cannot work.
+- The icons are drawn from the logo by frontend/scripts/make-icons.mjs. @types/node is new, only for the build script and the tests.
+- Headers: index.html, sw.js and manifest.json already went out with "no-cache, no-store" from Spring Security. No change was needed, and a test now covers sw.js too.
+
+**Tests**, all on the final code, with the app in Docker and without AI keys:
+
+| Check | Result |
+|---|---|
+| Backend | 408 of 408 |
+| Frontend | 87 of 87 |
+| Playwright, phone and desktop | 22 of 22, 8 of them new |
+
+The deploy test puts a small proxy in front of the running app. After "deploy" it names another script file, as a real new version would. The test for old saved balls lets the real server answer and only adds the reset message.
+
+Run the backend tests and the browser tests one after the other. The first time they ran together, this laptop had about 1 GB of memory left. Three backend tests missed a time limit (1.55 s instead of 1.5 s, 606 ms instead of 600 ms, 1.4 s instead of 1 s) and four browser tests hit their 45 seconds. The numbers above are from the second run, one suite at a time, without a change to any limit.
+
+Two mistakes were found on the way. The first banner was higher than the line it replaces and pushed the last line of the chat off the screen. And the proxy of the deploy test first left index.html unchanged, so the test failed although the app was right.
+
 ## Known issues
 
+- Phase 14: only Chrome was tested. iPhones delete the saved data of a website that is not opened for some weeks, but usually not that of an app on the home screen.
+- Phase 14: the message about a new version comes up to 5 minutes after a deploy if the page stays open. It is at the top of the page, so somebody who has scrolled down sees it later.
+- Phase 14: chat, picks and leaderboard are not saved, so they are empty offline.
+- Phase 14: with a very slow network the saved match appears after 3 to 6 seconds, because the page and the match each wait up to 3 seconds.
+- Phase 14: if the server's database is replaced and has already passed the saved seq, old saved balls stay in the feed above the new ones. That cannot happen on the live server as long as its database stays.
+- Phase 14: fans who are away for 2 hours or less get all missed balls over the WebSocket, up to 3000, but the page keeps only the newest 600.
 - Phase 12: a new ball at the top pushes the feed down, as it should. Lighthouse counts that as layout shift if a ball arrives while it measures (0 to 0.12 between runs).
 - Phase 12: the keyboard was only imitated, by making the window lower. An iPhone keyboard covers the page without making it lower, and that could not be tried here.
 - Phase 12: with 15 live lines an hour, the 90 of a day last for 6 hours of watching. If somebody leaves the page open for longer, only the bank is left until older calls are more than a day old.
@@ -526,7 +564,8 @@ Screenshots of every tab at 360 and 1280 px are in docs/screenshots. On a wide s
 
 ## Next
 
-- Commit, push and deploy Phase 12 (DEPLOY.md). Nothing in .env on the server has to change. A deploy stops demo for about 14 seconds.
+- Commit, push and deploy Phase 12 and Phase 14 Part A (DEPLOY.md). Nothing in .env on the server has to change. A deploy stops demo for about 14 seconds.
+- Test the app on a phone (see OPEN), then Phase 14 Part B (voice), when I say "next".
 - Phase 13 (two instances + innings summary), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
@@ -875,3 +914,32 @@ Without the lock, the prediction could read "not started", then the ball could b
 1. *Why is the feed itself not a live region?* A new ball comes every 2.5 seconds, and reading a row takes longer than that. The screen reader would never stop, and the fan could not use the rest of the page. So the feed is silent, and one hidden sentence tells what matters. In a test of 16 balls it spoke 5 times.
 2. *How do you know that the page is accessible?* I only know a part of it. Axe finds no serious problem on any tab, as guest and as fan, on a phone and on a wide screen, and Lighthouse gives 100. Such tools see missing names and weak contrast, but not whether the page makes sense when it is read out. So I also tested the keyboard and the spoken texts. A test with a real screen reader is still open.
 3. *Why one call every 4 minutes and not 15 per hour?* Both are 15 an hour. But big moments come about twice a minute, so a plain counter would be empty after a few minutes, and whoever comes then sees no live line for the rest of the hour. With an even spread, every fan who stays for a few minutes sees one.
+
+## EXPLAIN: Phase 14 Part A
+
+**What was built.** Dugout can be installed like an app. Without a network it opens and shows the last scorecard and the last 60 balls, clearly marked as old. Back online it gets exactly the missed balls.
+
+**The files.**
+
+- frontend/sw.js: the service worker. It keeps the files of the UI and nothing else.
+- frontend/vite.config.ts: writes the list of files and the version into sw.js after the build.
+- live/snapshot.ts: saves and loads one match in IndexedDB.
+- live/useSaveSnapshot.ts: decides when to save.
+- live/useMatchSocket.ts: showSaved() is new. It puts the saved match in the place of the first load.
+- live/OfflineBanner.tsx, useNewVersion.ts and useInstall.ts: the banner, the message about a new version, and the install button.
+
+**How the data flows.**
+
+1. First visit: the page loads as always. After that the browser installs the service worker, which stores the 14 files of the UI.
+2. During the match, every new scorecard (after an over or a wicket) saves {details, last 60 balls, updatedAt}. The same happens when the connection breaks and when the page is hidden.
+3. The fan opens the app without a network. The service worker tries the network, fails, and gives back the stored index.html, script and style.
+4. The app asks /api for the match. The service worker does not touch that request, so it fails. Now showSaved() reads the saved match, sets lastSeq to its last ball, and the banner appears.
+5. The network is back. The hook opens /ws with since=lastSeq, the same code as after any lost connection. The missed balls come in order, and when the last one is there, the banner goes.
+6. If the saved balls are too old, the server sends reset. The hook throws them away and loads the newest 60, and the feed says why it starts there.
+7. After a deploy, the page finds that its script is no longer named in the newest index.html and shows "New version available". Refresh is a normal reload, and that takes the page from the network first.
+
+**Questions an interviewer may ask.**
+
+1. *How do you make sure that an old score is never shown as live?* The service worker returns before it does anything if the path starts with /api or /ws, and it only adds to its cache during the install. So old API answers do not exist. The saved match is a separate thing that the app loads by itself, and then it always shows the banner with the time until every missed ball is there.
+2. *Service workers are known for keeping people on old versions. How do you avoid that?* index.html comes from the network first, so every reload gets the new version. The files in /assets have a hash in their name, so an old file can never be used for a new page. The new service worker takes over at once and deletes the old cache. And the message about a new version does not need the service worker at all.
+3. *Why IndexedDB and not localStorage?* localStorage blocks the page while it writes, and it only stores text, so I would have to convert 60 balls and the scorecard each time. IndexedDB writes in the background and stores objects. If it is missing, both functions do nothing, and the app works as before.

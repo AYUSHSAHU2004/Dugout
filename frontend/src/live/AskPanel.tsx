@@ -96,7 +96,7 @@ function Question({ ask, offline }: { ask: Ask; offline: boolean }) {
         </button>
       </div>
       <p id="ask-counter" className={`mt-1 text-xs tabular-nums ${tooLong ? 'font-bold text-ball' : 'text-haze'}`}>
-        {offline ? 'You are offline. You can ask when you are back.' : `${ask.length} of ${MAX_LENGTH} characters`}
+        {offline ? 'You are offline. Questions need internet. You can ask when you are back.' : `${ask.length} of ${MAX_LENGTH} characters`}
         {!offline && tooLong && '. Please make it shorter.'}
       </p>
     </form>

@@ -100,9 +100,17 @@ test('offline the buckets are locked and the text says why', async () => {
   fireEvent.click(bucketButton(/6–10/))
   await settle()
   expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
-  expect(screen.getByText('You are offline. You can pick when you are back.')).toBeTruthy()
+  expect(screen.getByText('You are offline. Predictions need internet. You can pick when you are back.')).toBeTruthy()
   await update({ offline: false })
   expect(bucketButton(/6–10/).getAttribute('aria-disabled')).toBe('false')
+})
+
+test('offline a guest reads that predictions need internet, instead of a login link that cannot work', async () => {
+  const update = await open({ token: '', connections: 0, offline: true })
+  expect(screen.getByText('You are offline. Predictions need internet.')).toBeTruthy()
+  expect(screen.queryByRole('link')).toBeNull()
+  await update({ offline: false })
+  expect(screen.getByRole('link', { name: 'Log in to predict' })).toBeTruthy()
 })
 
 test('a screen reader hears what my tap did, but not the hint that changes with every over', async () => {

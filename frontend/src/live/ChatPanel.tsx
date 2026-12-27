@@ -27,12 +27,14 @@ export default function ChatPanel({ matchId, chat, userId, offline }: Props) {
             <p>Nobody has said anything yet. Be the first!</p>
           ) : (
             !chat.loadError && (
-              <p role="status">{offline ? 'You are offline. The chat loads when you are back.' : 'Loading the chat'}</p>
+              <p role="status">{offline ? 'The chat loads when you are back.' : 'Loading the chat'}</p>
             )
           )}
         </div>
       )}
-      {userId === undefined ? (
+      {userId === undefined && offline ? (
+        <p className="pt-3 text-center text-sm text-haze">You are offline. The chat needs internet.</p>
+      ) : userId === undefined ? (
         <Link
           to={`/login?match=${encodeURIComponent(matchId)}&tab=chat`}
           className="mt-3 flex h-12 shrink-0 items-center justify-center rounded-lg bg-ball font-bold text-ink"
@@ -183,7 +185,7 @@ function Composer({ chat, offline }: { chat: Chat; offline: boolean }) {
         </button>
       </div>
       <p id="chat-counter" className={`mt-1 text-xs tabular-nums ${tooLong ? 'font-bold text-ball' : 'text-haze'}`}>
-        {offline ? 'You are offline. Your text stays here.' : `${chat.length} of ${MAX_LENGTH} characters`}
+        {offline ? 'You are offline. The chat needs internet. Your text stays here.' : `${chat.length} of ${MAX_LENGTH} characters`}
         {!offline && tooLong && '. Please make it shorter.'}
       </p>
     </form>

@@ -30,10 +30,11 @@ class RoutingTest extends IntegrationTest {
     void onlyFilesWithAHashInTheirNameMayBeCached() {
         http.get().uri("/assets/app.js").exchange()
                 .expectHeader().valueEquals("Cache-Control", "max-age=31536000, public, immutable");
-        // A cached index.html would keep pointing to the files of the version before.
-        for (String path : new String[] {"/", "/matches/demo", "/api/matches", "/assets/missing.js"}) {
+        // A cached index.html would keep pointing to the files of the version before, and a cached sw.js would
+        // hide a new version.
+        for (String path : new String[] {"/", "/matches/demo", "/sw.js", "/api/matches", "/assets/missing.js"}) {
             http.get().uri(path).exchange()
-                    .expectHeader().valueMatches("Cache-Control", ".*no-store.*");
+                    .expectHeader().valueMatches("Cache-Control", "no-cache, no-store.*");
         }
     }
 

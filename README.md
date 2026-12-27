@@ -41,6 +41,20 @@ npm run e2e
 
 The backend and frontend tests never call a real AI provider. The browser tests send nothing to one either, but if `.env` has a commentary key, the running app may write a live line while they watch the match.
 
+## Install it, and use it offline
+
+Dugout is a PWA. On Android, Chrome shows a small "Install" button at the top of the page when it allows it. On an iPhone, open the page in Safari, tap Share and then "Add to Home Screen". Nothing pops up by itself.
+
+**Without a network** the app still opens and shows the last scorecard and the last 60 balls, with a banner such as "Offline, last updated 9:42 PM". Predictions, chat and questions say that they need internet. Back online, it asks for all balls after the last saved one, in order, and then the banner goes away.
+
+- The [service worker](frontend/sw.js) keeps only the files of the UI. It never touches `/api` or `/ws`.
+- The match is saved in IndexedDB after every over and every wicket, when the connection breaks, and when the page is hidden.
+- If the fan was away for more than about 2 hours, the server no longer has all missed balls. The feed then starts again with the newest ones and says so.
+- After a deploy, an open page shows "New version available" with a "Refresh" button, within 5 minutes or as soon as the fan comes back to the app. A normal reload also brings the new version.
+- If a browser has no service workers or no IndexedDB, everything else works as usual.
+
+The app must have been opened once with a network before it works offline.
+
 ## Ask the match
 
 A fan types a question in English or Hinglish and gets an answer from the stored balls.

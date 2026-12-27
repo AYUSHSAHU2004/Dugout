@@ -198,11 +198,19 @@ test('offline the text stays in the field, and can be sent afterwards', async ()
   await say('hello')
   expect(posted).toEqual([])
   expect(field().value).toBe('hello')
-  expect(screen.getByText('You are offline. Your text stays here.')).toBeTruthy()
+  expect(screen.getByText('You are offline. The chat needs internet. Your text stays here.')).toBeTruthy()
   await update({ offline: false })
   fireEvent.submit(field().form!)
   await settle()
   expect(posted).toEqual(['hello'])
+})
+
+test('offline a guest reads that the chat needs internet', async () => {
+  const update = await open({ connections: 0, offline: true })
+  expect(screen.getByText('You are offline. The chat needs internet.')).toBeTruthy()
+  expect(screen.queryByRole('link')).toBeNull()
+  await update({ offline: false })
+  expect(screen.getByRole('link', { name: 'Log in to join the chat' })).toBeTruthy()
 })
 
 test('the reason why a message was refused belongs to the field', async () => {

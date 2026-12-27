@@ -21,7 +21,7 @@ test('after a time offline every missed ball is there once', async ({ page, cont
 
   await context.setOffline(true)
   await expect(pill('Offline')).toBeVisible()
-  await expect(page.getByText('You are offline. Missed balls load when you are back.')).toBeVisible()
+  await expect(page.getByText(/^Offline, last updated \d+:\d+\s[AP]M$/)).toBeVisible()
   const [lastBefore] = await feedSeqs(page)
   await page.waitForTimeout(8000)
   expect((await feedSeqs(page))[0]).toBe(lastBefore)

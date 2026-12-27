@@ -4,10 +4,13 @@ import MatchPage from './live/MatchPage'
 import { Link, navigate, usePath } from './router'
 import { useSession } from './session'
 import type { User } from './types'
+import { useInstall } from './useInstall'
+import { useNewVersion } from './useNewVersion'
 
 export default function App() {
   const path = usePath()
   const { session, expired, logIn, logOut, expire, hideExpired } = useSession()
+  const outdated = useNewVersion()
   const isAuthPage = path === '/login' || path === '/signup'
   const matchId = path === '/' ? 'demo' : path.match(/^\/matches\/([^/]+)$/)?.[1]
 
@@ -25,6 +28,17 @@ export default function App() {
   return (
     <>
       <TopBar user={session?.user ?? null} onLogOut={logOut} />
+      {/* Always in the page, because a screen reader only reads out changes in a region it already knows. */}
+      <div role="status">
+        {outdated && (
+          <div className="flex items-center justify-between gap-3 bg-light px-4 py-1 text-sm text-ink">
+            <p className="font-bold">New version available</p>
+            <button type="button" onClick={() => location.reload()} className="h-11 shrink-0 px-3 font-bold underline focus-visible:outline-ink">
+              Refresh
+            </button>
+          </div>
+        )}
+      </div>
       {expired && (
         <div role="alert" className="flex items-center justify-between gap-3 border-y border-ball px-4 py-2 text-sm">
           <p>
@@ -53,6 +67,7 @@ export default function App() {
 
 function TopBar({ user, onLogOut }: { user: User | null; onLogOut: () => void }) {
   const button = 'inline-flex h-11 items-center px-3 text-sm font-bold'
+  const install = useInstall()
   return (
     <header className="bg-dusk">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-1.5">
@@ -63,7 +78,12 @@ function TopBar({ user, onLogOut }: { user: User | null; onLogOut: () => void })
             <span className="text-xs text-haze">Never miss a ball</span>
           </span>
         </Link>
-        <nav className="flex min-w-0 items-center" aria-label="Account">
+        <nav className="flex min-w-0 items-center" aria-label="App and account">
+          {install && (
+            <button type="button" onClick={install} className={button}>
+              Install
+            </button>
+          )}
           {user?.role === 'admin' && (
             <Link to="/matches/sandbox" className={button}>
               Sandbox

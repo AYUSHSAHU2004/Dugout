@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getBalls, getMatch } from '../api'
 import type { Ball, ChatMessage, LeaderboardRow, MatchDetails, OverResult } from '../types'
+import { loadSnapshot } from './snapshot'
 
 export type Status = 'connecting' | 'live' | 'catching up' | 'offline'
 
@@ -14,6 +15,8 @@ const MAX_RETRY_MS = 8000
 const MAX_SILENCE_MS = 12_000
 const CHECK_SILENCE_EVERY_MS = 2000
 const CAUGHT_UP_NOTICE_MS = 4000
+// On a very bad network a request can hang. After this time the saved match is shown while we keep trying.
+const SLOW_LOAD_MS = 3000
 
 /** Loads the recent balls of a match and keeps them up to date over the WebSocket. */
 export function useMatchSocket(matchId: string) {
@@ -29,6 +32,8 @@ export function useMatchSocket(matchId: string) {
   const [overResult, setOverResult] = useState<OverResult | null>(null) // The newest one.
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[] | null>(null) // The newest one.
   const [chat, setChat] = useState<ChatMessage[]>([]) // The newest ones since the page was opened.
+  const [updatedAt, setUpdatedAt] = useState(0) // The last time when nothing was missing.
+  const [showsSaved, setShowsSaved] = useState(false) // The match on screen is the one saved on this device.
   const lastSeq = useRef(0)
   const retryNow = useRef(() => {})
 
@@ -43,6 +48,8 @@ export function useMatchSocket(matchId: string) {
 
     let list: Ball[] = [] // The same as the state "balls", but always current.
     let loaded = false
+    let stopped = false
+    let askedForSaved = false
     let wasConnected = false
     let catchUpTo = 0 // The newest ball at the moment we connected.
     let catchingUp = false
@@ -79,14 +86,40 @@ export function useMatchSocket(matchId: string) {
         catchingUp = false
         setDetails(match)
         setBalls(list)
+        setUpdatedAt(Date.now())
         setError(null)
         openSocket()
       } catch (e) {
         if (mine !== connection) return
-        setError(e as ApiError)
         // Trying again does not help if there is no such match.
-        if ((e as ApiError).status !== 404) connectionLost()
+        if ((e as ApiError).status !== 404) {
+          connectionLost()
+          await showSaved()
+        }
+        if (!loaded) setError(e as ApiError)
       }
+    }
+
+    /**
+     * Shows the match that was saved on this device, if there is one. From then on everything goes as after a
+     * lost connection: the next try asks for the balls after the last saved one.
+     */
+    async function showSaved() {
+      if (askedForSaved) return
+      askedForSaved = true
+      const saved = await loadSnapshot(matchId)
+      if (saved === null || loaded || stopped) return
+      list = saved.balls
+      lastSeq.current = list.at(-1)?.seq ?? 0
+      highestSeen = lastSeq.current
+      loaded = true
+      wasConnected = true
+      setHasConnected(true)
+      setDetails(saved.details)
+      setBalls(list)
+      setUpdatedAt(saved.updatedAt)
+      setShowsSaved(true)
+      setError(null)
     }
 
     function openSocket() {
@@ -96,6 +129,7 @@ export function useMatchSocket(matchId: string) {
       socket.onmessage = (event) => {
         lastHeard = Date.now()
         onMessage(event.data)
+        if (loaded && !catchingUp) setUpdatedAt(lastHeard)
       }
       socket.onclose = connectionLost
     }
@@ -259,6 +293,7 @@ export function useMatchSocket(matchId: string) {
       catchingUp = false
       setBalls(list)
       setStatus('live')
+      setShowsSaved(false)
       if (wasConnected) {
         clearTimeout(noticeTimer)
         setCaughtUp(missed)
@@ -311,10 +346,15 @@ export function useMatchSocket(matchId: string) {
     const silenceTimer = window.setInterval(() => {
       if (isSilent()) connectionLost()
     }, CHECK_SILENCE_EVERY_MS)
+    const slowTimer = window.setTimeout(() => {
+      if (!loaded) showSaved()
+    }, SLOW_LOAD_MS)
     connect()
 
     return () => {
+      stopped = true
       dropSocket()
+      clearTimeout(slowTimer)
       clearTimeout(retryTimer)
       clearTimeout(noticeTimer)
       clearInterval(silenceTimer)
@@ -326,6 +366,8 @@ export function useMatchSocket(matchId: string) {
 
   return {
     balls, details, status, hasConnected, caughtUp, skipped, fans, error, connections, overResult, leaderboard, chat,
+    updatedAt,
+    offline: status === 'offline' || showsSaved,
     retry: () => retryNow.current(),
   }
 }

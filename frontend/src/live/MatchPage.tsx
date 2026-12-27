@@ -7,6 +7,7 @@ import BowlPanel from './BowlPanel'
 import ChatPanel from './ChatPanel'
 import Feed from './Feed'
 import Leaderboard from './Leaderboard'
+import OfflineBanner from './OfflineBanner'
 import PredictPanel from './PredictPanel'
 import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
@@ -20,6 +21,7 @@ import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
 import { usePredictions } from './usePredictions'
+import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
 
 const ALL_TABS: Tab[] = ['Feed', 'Scorecard', 'Predict', 'Chat', 'Ask']
@@ -31,6 +33,7 @@ type Props = { matchId: string; session: Session | null; onExpired: () => void }
 export default function MatchPage({ matchId, session, onExpired }: Props) {
   const live = useMatchSocket(matchId)
   const scorecard = useScorecard(matchId, live.balls, live.details)
+  useSaveSnapshot(matchId, scorecard.details, live.balls, live.updatedAt, live.status)
   const picks = usePredictions(matchId, session?.token, live.connections, live.overResult, onExpired)
   const leaderboard = useLeaderboard(matchId, session?.token, live.connections, live.leaderboard)
   const isDesktop = useIsDesktop()
@@ -41,7 +44,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const ask = useAsk(matchId, session?.token)
   const header = useHeaderHeight(live.details !== null)
   const moment = useBigMoment(live.balls)
-  const offline = live.status === 'offline'
+  const { offline } = live
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
 
@@ -132,10 +135,10 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
       </div>
 
       <div className="mx-auto max-w-6xl px-4 pb-8">
-        {/* One line in every state, so that the tab below it never jumps. */}
         {offline ? (
-          <p className="min-h-7 pt-2 text-xs font-bold">You are offline. Missed balls load when you are back.</p>
+          <OfflineBanner updatedAt={live.updatedAt} />
         ) : (
+          // As high as the banner, also without a text, so that the tab below it does not jump.
           <p className="min-h-7 pt-2 text-xs text-haze">
             {live.fans !== null && (live.fans === 1 ? '1 fan is watching' : `${live.fans} fans are watching`)}
           </p>

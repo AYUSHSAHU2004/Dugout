@@ -121,7 +121,7 @@ test('offline nothing is sent, and the text says why', async () => {
   await settle()
   expect(posted).toEqual([])
   expect(field().value).toBe('score')
-  screen.getByText('You are offline. You can ask when you are back.')
+  screen.getByText('You are offline. Questions need internet. You can ask when you are back.')
 })
 
 test('a question longer than 300 characters is not sent', async () => {

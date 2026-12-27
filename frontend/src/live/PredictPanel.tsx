@@ -29,7 +29,9 @@ export default function PredictPanel(props: Props) {
           {overName(next)}
         </h2>
         <p className="mt-0.5">How many runs will it bring?</p>
-        {!loggedIn ? (
+        {!loggedIn && offline ? (
+          <p className="mt-3 text-sm text-haze">You are offline. Predictions need internet.</p>
+        ) : !loggedIn ? (
           <>
             <p className="mt-3 text-sm text-haze">Pick a bucket before each over and climb the leaderboard.</p>
             <Link
@@ -45,7 +47,7 @@ export default function PredictPanel(props: Props) {
           picks.loadError ? (
             <ErrorBox text={picks.loadError.message} onRetry={picks.reload} />
           ) : offline ? (
-            <p className="mt-3 min-h-33 text-sm text-haze">You are offline. Your picks load when you are back.</p>
+            <p className="mt-3 min-h-33 text-sm text-haze">You are offline. Predictions need internet. Your picks load when you are back.</p>
           ) : (
             // As high as the three buttons with the line below them.
             <div role="status" className="mt-3 h-33 animate-pulse">
@@ -80,7 +82,7 @@ function Buckets({ next, locked, offline, picks }: BucketsProps) {
   // What the fan's own tap did. Screen readers read this out, but not the hint, which changes with every over.
   const outcome = sending ? 'Sending your pick' : picked ? 'Your pick is saved. It cannot be changed.' : ''
   let hint = '10 points for the right bucket, 3 for the one next to it.'
-  if (offline) hint = 'You are offline. You can pick when you are back.'
+  if (offline) hint = 'You are offline. Predictions need internet. You can pick when you are back.'
   else if (locked) hint = 'Locked: this over has started. The next one opens in a moment.'
 
   return (
