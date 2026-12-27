@@ -1,12 +1,20 @@
-import type { ReactNode } from 'react'
 import type { ApiError } from '../api'
 import type { InningsCard, MatchDetails } from '../types'
 import ErrorBox from '../ErrorBox'
+import InsightButton from './InsightButton'
+import Table from './Table'
+import type { Subject } from './useInsights'
 
 /** past: an older one, which never changes. */
-type Props = { details: MatchDetails; error?: ApiError | null; onRetry?: () => void; past?: boolean }
+type Props = {
+  details: MatchDetails
+  onOpen: (subject: Subject) => void
+  error?: ApiError | null
+  onRetry?: () => void
+  past?: boolean
+}
 
-export default function Scorecard({ details, error, onRetry, past = false }: Props) {
+export default function Scorecard({ details, onOpen, error, onRetry, past = false }: Props) {
   // The innings being played comes first.
   const innings = details.scorecard.toReversed()
   return (
@@ -17,8 +25,9 @@ export default function Scorecard({ details, error, onRetry, past = false }: Pro
         <p className="py-6 text-center text-haze">No ball has been bowled yet. The scorecard starts with the first one.</p>
       ) : (
         <>
+          <p className="mb-3 text-sm text-haze">Tap a player or a team for insights.</p>
           {innings.map((card) => (
-            <Innings key={card.innings} card={card} />
+            <Innings key={card.innings} card={card} onOpen={onOpen} />
           ))}
           {!past && <p className="pb-6 text-sm text-haze">Updated after every over and every wicket.</p>}
         </>
@@ -27,11 +36,11 @@ export default function Scorecard({ details, error, onRetry, past = false }: Pro
   )
 }
 
-function Innings({ card }: { card: InningsCard }) {
+function Innings({ card, onOpen }: { card: InningsCard; onOpen: (subject: Subject) => void }) {
   return (
     <section className="mb-8" aria-label={`Innings ${card.innings}`}>
       <h2 className="flex items-baseline justify-between gap-3">
-        <span className="font-bold">{card.battingTeam}</span>
+        <InsightButton subject={{ kind: 'team', name: card.battingTeam }} onOpen={onOpen} bold />
         <span className="shrink-0 tabular-nums">
           <span className="score-type text-2xl">
             {card.runs}/{card.wickets}
@@ -43,9 +52,10 @@ function Innings({ card }: { card: InningsCard }) {
       <Table name="Batting" columns={['Batter', 'R', 'B', '4s', '6s']}>
         {card.batting.map((batter) => (
           <tr key={batter.name} className="border-b border-line/60">
-            <th scope="row" className="py-2 pr-2 text-left font-normal">
-              <span className={batter.howOut ? '' : 'font-bold'}>{batter.name}</span>
-              <span className="block text-xs text-haze">{batter.howOut ?? 'not out'}</span>
+            <th scope="row" className="py-1 pr-2 text-left font-normal">
+              <InsightButton subject={{ kind: 'player', name: batter.name }} onOpen={onOpen} bold={!batter.howOut}>
+                <span className="block text-xs text-haze">{batter.howOut ?? 'not out'}</span>
+              </InsightButton>
             </th>
             <td className="pl-3 text-right font-bold">{batter.runs}</td>
             <td className="pl-3 text-right">{batter.balls}</td>
@@ -63,8 +73,8 @@ function Innings({ card }: { card: InningsCard }) {
       <Table name="Bowling" columns={['Bowler', 'O', 'R', 'W', 'Econ']}>
         {card.bowling.map((bowler) => (
           <tr key={bowler.name} className="border-b border-line/60">
-            <th scope="row" className="py-2 pr-2 text-left font-normal">
-              {bowler.name}
+            <th scope="row" className="pr-2 text-left font-normal">
+              <InsightButton subject={{ kind: 'player', name: bowler.name }} onOpen={onOpen} />
             </th>
             <td className="pl-3 text-right">{bowler.overs}</td>
             <td className="pl-3 text-right">{bowler.runs}</td>
@@ -74,23 +84,5 @@ function Innings({ card }: { card: InningsCard }) {
         ))}
       </Table>
     </section>
-  )
-}
-
-function Table({ name, columns, children }: { name: string; columns: string[]; children: ReactNode }) {
-  return (
-    <table className="mt-2 w-full text-sm tabular-nums">
-      <caption className="sr-only">{name}</caption>
-      <thead>
-        <tr className="border-b-2 border-line text-xs text-haze">
-          {columns.map((column, i) => (
-            <th key={column} scope="col" className={`py-1.5 font-normal ${i === 0 ? 'text-left' : 'pl-3 text-right'}`}>
-              {column}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
   )
 }

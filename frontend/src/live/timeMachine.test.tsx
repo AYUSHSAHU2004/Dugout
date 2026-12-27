@@ -58,7 +58,7 @@ function detailsAt(seq: number): MatchDetails {
 
 /** The live feed has only the newest balls. */
 const machine = (balls = stored.slice(-5), offline = false) => (
-  <TimeMachine matchId="demo" balls={balls} details={detailsAt(20)} offline={offline}>
+  <TimeMachine matchId="demo" balls={balls} details={detailsAt(20)} offline={offline} onOpen={() => {}}>
     <p>The live scorecard</p>
   </TimeMachine>
 )

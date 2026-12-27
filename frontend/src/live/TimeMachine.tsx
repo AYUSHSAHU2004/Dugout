@@ -4,13 +4,21 @@ import type { Ball, MatchDetails } from '../types'
 import Scorecard from './Scorecard'
 import { headlineOf, sameOver } from './ballText'
 import { usePastScorecard } from './usePastScorecard'
+import type { Subject } from './useInsights'
 import { useRunBalls } from './useRunBalls'
 
 /** details is the live scorecard, and children shows it. */
-type Props = { matchId: string; balls: Ball[]; details: MatchDetails; offline: boolean; children: ReactNode }
+type Props = {
+  matchId: string
+  balls: Ball[]
+  details: MatchDetails
+  offline: boolean
+  onOpen: (subject: Subject) => void
+  children: ReactNode
+}
 
 /** A slider over all balls of the current run. At its right end it shows the live scorecard. */
-export default function TimeMachine({ matchId, balls, details, offline, children }: Props) {
+export default function TimeMachine({ matchId, balls, details, offline, onOpen, children }: Props) {
   const [viewed, setViewed] = useState<Ball | null>(null) // null: live.
   const { runBalls, error, retry } = useRunBalls(matchId, balls, details, offline)
   const box = useRef<HTMLDivElement>(null)
@@ -56,7 +64,7 @@ export default function TimeMachine({ matchId, balls, details, offline, children
           {past.details && (isThere || (!newMatch && !offline && !past.error)) ? (
             // Until the next one is here, the one before stays, but pale.
             <div aria-busy={!isThere} className={isThere ? '' : 'opacity-40'}>
-              <Scorecard details={past.details} past />
+              <Scorecard details={past.details} onOpen={onOpen} past />
             </div>
           ) : newMatch ? (
             <p className="py-6 text-sm text-haze">This scorecard was not loaded before the match ended.</p>

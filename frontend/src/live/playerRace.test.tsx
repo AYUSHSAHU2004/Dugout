@@ -61,7 +61,7 @@ function Page({ balls, visible = true, offline = false }: PageProps) {
   // As many as useRunBalls may ask for.
   details.scorecard = [{ innings: 1, battingTeam: 'Team A', runs: 0, wickets: 0, overs: '1.0', runRate: 0, extras: 0, batting: [], bowling: [] }]
   const state = usePlayerRace('demo', balls, details, visible, offline)
-  return visible ? <PlayerRace state={state} teams={TEAMS} offline={offline} /> : null
+  return visible ? <PlayerRace state={state} teams={TEAMS} offline={offline} onOpen={() => {}} /> : null
 }
 
 const settle = () => act(async () => {})

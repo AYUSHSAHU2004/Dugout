@@ -3,12 +3,12 @@ type Props = {
   left: number
   right: number
   y: (runs: number) => number
-  overs: { over: number; x: number }[]
+  labels: { text: number; x: number }[]
   labelY: number
 }
 
-/** The lines and numbers behind a chart: runs on the left, overs at the bottom. */
-export default function Grid({ ticks, left, right, y, overs, labelY }: Props) {
+/** The lines and numbers behind a chart: runs on the left, overs or matches at the bottom. */
+export default function Grid({ ticks, left, right, y, labels, labelY }: Props) {
   return (
     <g className="fill-haze text-[11px] tabular-nums">
       {ticks.map((runs) => (
@@ -19,9 +19,9 @@ export default function Grid({ ticks, left, right, y, overs, labelY }: Props) {
           </text>
         </g>
       ))}
-      {overs.map(({ over, x }) => (
-        <text key={over} x={x} y={labelY} textAnchor="middle">
-          {over}
+      {labels.map(({ text, x }) => (
+        <text key={text} x={x} y={labelY} textAnchor="middle">
+          {text}
         </text>
       ))}
     </g>

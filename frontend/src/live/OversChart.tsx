@@ -32,7 +32,7 @@ export default function OversChart({ innings }: { innings: InningsOvers }) {
         left={LEFT}
         right={RIGHT}
         y={y}
-        overs={[1, 5, 10, 15, 20].map((over) => ({ over, x: middleOf(over) }))}
+        labels={[1, 5, 10, 15, 20].map((over) => ({ text: over, x: middleOf(over) }))}
         labelY={BOTTOM + 15}
       />
       {overs.map(({ over, runs, wickets }) => (

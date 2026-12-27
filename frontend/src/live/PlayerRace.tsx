@@ -1,15 +1,22 @@
 import { useRef, useState } from 'react'
 import ErrorBox from '../ErrorBox'
+import InsightButton from './InsightButton'
 import { playersSeen, reasonOf, WEIGHTS } from './impact'
 import { countText } from './predictionText'
+import type { Subject } from './useInsights'
 import type { PlayerRaceState, Result } from './usePlayerRace'
 
 const SHOWN = 3
 
-type Props = { state: PlayerRaceState; teams: string[]; offline: boolean }
+type Props = {
+  state: PlayerRaceState
+  teams: string[]
+  offline: boolean
+  onOpen: (subject: Subject) => void
+}
 
 /** Who leads the race for the Player of the Match, the fan's own pick, and how the last match ended. */
-export default function PlayerRace({ state, teams, offline }: Props) {
+export default function PlayerRace({ state, teams, offline, onOpen }: Props) {
   const [showInfo, setShowInfo] = useState(false)
   const box = useRef<HTMLElement>(null)
   const { result, run, picked } = state
@@ -58,7 +65,7 @@ export default function PlayerRace({ state, teams, offline }: Props) {
         </button>
       )}
 
-      <Race state={state} offline={offline} />
+      <Race state={state} offline={offline} onOpen={onOpen} />
 
       <h3 className="mt-5 font-bold">Your pick for this match</h3>
       <p role="status" className="text-sm">
@@ -140,7 +147,7 @@ function ResultText({ result, isThisMatch }: { result: Result; isThisMatch: bool
   )
 }
 
-function Race({ state: { race, known, complete, loading, error, retry, picked }, offline }: Omit<Props, 'teams'>) {
+function Race({ state: { race, known, complete, loading, error, retry, picked }, offline, onOpen }: Omit<Props, 'teams'>) {
   if (known.length === 0) return <p className="mt-2 text-sm text-haze">The race starts with the first ball.</p>
   if (loading && !offline) {
     return (
@@ -169,11 +176,10 @@ function Race({ state: { race, known, complete, loading, error, retry, picked },
                 {race.filter((other) => other.points > one.points).length + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">
-                  {one.name}
+                <InsightButton subject={{ kind: 'player', name: one.name }} onOpen={onOpen} bold>
                   {one.name === picked && <span className="ml-2 text-sm font-bold whitespace-nowrap">✓ Your pick</span>}
-                </span>
-                <span className="block text-sm text-haze">{reasonOf(one)}</span>
+                  <span className="block text-sm text-haze">{reasonOf(one)}</span>
+                </InsightButton>
               </span>
               <span className="shrink-0 text-sm font-bold tabular-nums">{countText(one.points, 'point')}</span>
             </li>

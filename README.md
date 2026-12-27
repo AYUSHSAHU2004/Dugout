@@ -68,6 +68,20 @@ The Predict tab also shows who leads the race for the Player of the Match: the t
 - **Result:** when the match ends, the card names the winner and says if the pick was right. It stays through the next match until it is dismissed. Players with the same points share the award.
 - If balls of the match are missing, the race is marked as incomplete and no winner is named.
 
+## Insights
+
+A tap on a player's name in the scorecard or in the Player of the Match race, or on a team's name in the scorecard, opens numbers about their last matches.
+
+- **Player:** recent form with a bar for the runs of each match, how and with which shot they got out, batting in overs 1 to 6, 7 to 15 and 16 to 20, runs by zone, and head to head against each bowler or batter.
+- **Team:** the last results, wins batting first and chasing, totals, run rate and wickets lost in the three phases, extras, and the top run scorer and wicket taker, with both teams side by side.
+
+Every number is counted in the browser from stored balls ([insights.ts](frontend/src/live/insights.ts), [playerStats.ts](frontend/src/live/playerStats.ts), [teamStats.ts](frontend/src/live/teamStats.ts)). There is no new endpoint and no AI, also not for the two sentences at the top.
+
+- The page asks once for `GET /balls?since=0`, when insights are opened for the first time. That is at most 3000 balls, so about 11 complete matches, of which the newest 10 are used.
+- Only complete matches count. The current one is left out, and so is one with a missing ball, which is normally the oldest.
+- The size of the sample is always there. Under 30 balls, or under 3 dismissals, it says "Not enough balls yet" instead of a number.
+- Above everything it says that the players are invented and the match is simulated. The ball simulator gives every player the same chances, so the numbers describe what happened and nothing more.
+
 ## Charts
 
 The Scorecard tab has a second view, **Charts**, with the runs of each over as bars (a W above the bar for each wicket) and the total of both innings as two lines, with the target in a chase. They are plain SVG without a chart library. The two lines differ in their style and have labels, so nobody needs to tell colours apart, and a table with the same numbers is there for screen readers.

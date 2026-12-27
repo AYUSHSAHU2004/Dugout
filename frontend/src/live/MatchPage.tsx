@@ -8,6 +8,7 @@ import BowlPanel from './BowlPanel'
 import ChatPanel from './ChatPanel'
 import Charts from './Charts'
 import Feed from './Feed'
+import InsightsDialog from './InsightsDialog'
 import Leaderboard from './Leaderboard'
 import OfflineBanner from './OfflineBanner'
 import PlayerRace from './PlayerRace'
@@ -24,6 +25,7 @@ import { spokenText } from './catchUp'
 import { useAsk } from './useAsk'
 import { useCatchUp } from './useCatchUp'
 import { useChat } from './useChat'
+import { useInsights } from './useInsights'
 import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
@@ -58,6 +60,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const header = useHeaderHeight(live.details !== null)
   const moment = useBigMoment(live.balls)
   const { catchUp, close: closeCatchUp } = useCatchUp(matchId, live.balls, live.status)
+  const insights = useInsights(matchId, live.offline)
   const { offline } = live
 
   const pill = <StatusPill status={live.status} hasConnected={live.hasConnected} caughtUp={live.caughtUp} />
@@ -109,8 +112,8 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     Scorecard: (
       <ScorecardTab
         table={
-          <TimeMachine matchId={matchId} balls={live.balls} details={scorecard.details} offline={offline}>
-            <Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />
+          <TimeMachine matchId={matchId} balls={live.balls} details={scorecard.details} offline={offline} onOpen={insights.open}>
+            <Scorecard details={scorecard.details} onOpen={insights.open} error={scorecard.error} onRetry={scorecard.retry} />
           </TimeMachine>
         }
         charts={<Charts matchId={matchId} balls={live.balls} connections={live.connections} offline={offline} />}
@@ -131,7 +134,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           picks={picks}
           pulse={pulse}
         />
-        <PlayerRace state={playerRace} teams={scorecard.details.match.teams} offline={offline} />
+        <PlayerRace state={playerRace} teams={scorecard.details.match.teams} offline={offline} onOpen={insights.open} />
         <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} offline={offline} />
       </>
     ),
@@ -204,6 +207,9 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           panel
         )}
       </div>
+      {insights.subject && (
+        <InsightsDialog insights={insights} subject={insights.subject} teams={scorecard.details.match.teams} offline={offline} />
+      )}
     </main>
   )
 }

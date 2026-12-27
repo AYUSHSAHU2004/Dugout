@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The player of the match race with the fan pick is finished, but not committed. It and the crowd pulse are not deployed.
+Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`) and the player of the match race with the fan pick (`342fc28`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The insights for players and teams are finished, but not committed. They, the race and the crowd pulse are not deployed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -23,6 +23,7 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] After the deploy: log in as the evaluator admin and bowl one ball in sandbox
 - [ ] After the deploy of the Audio tab, on a real Android phone and on an iPhone: start the radio, listen for two overs, ask one question in English and one in Hindi, and hear if the radio goes on afterwards. Then lock and unlock the phone. All tests use a fake voice, so nobody has heard it yet.
 - [ ] Share a wicket from a real phone, for example to WhatsApp, and look at the picture there
+- [ ] The insights on a real phone: open a player and a team, scroll to the end, and close them with the back gesture
 - [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
 
 ## Phases
@@ -74,6 +75,7 @@ Each phase starts only when its prompt is pasted.
 - Share this moment: a picture of a wicket, four, six or innings summary, made in the browser. Only the frontend was changed.
 - Crowd pulse: how all fans picked for an over, as three bars in the Predict tab as soon as the over has started, with the new public endpoint GET /api/matches/{id}/predictions/pulse; 590 backend and 192 frontend tests in total
 - Player of the Match race: the top 3 by points, one pick for each match on this device, and the result when the match ends. Only the frontend was changed. 222 frontend tests in total
+- Insights: numbers about a player or a team from the last 10 complete matches, opened from a name. Only the frontend was changed. 243 frontend tests in total
 
 ## Decisions
 
@@ -869,7 +871,37 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | Playwright tests in e2e/ | 12 of 12: axe on every tab, width and tap targets, signup and predict, time machine. The others were not run again. |
 | Backend | not run, because no backend file was changed |
 
+## Insights decisions
+
+- The newest run in the answer is always the current match, also in the 2 seconds after its last ball. isWhole and endsMatch from the race decide if an older match is complete.
+- All numbers come from the same matches, at most 10, so one label at the top is true for the whole page.
+- A match total is the stored score after the last ball. Only what the score does not have (phases, zones, players) is counted from the balls.
+- Balls faced include a no ball but no wide. Runs of a bowler include wides and no balls, but no byes and leg byes. These are the rules of ScoreEngine.
+- "Shot played when out" leaves out run-outs, because there the shot did not get anybody out, and it can be the shot of the other batter.
+- Wins are shown as "4 of 5", without a percentage. A tie is in the results, but it is no win for anybody.
+- Extras per match are the ones a team gave away while bowling.
+- Scores of single matches are always shown, because they are facts. The limits of 30 balls and 3 dismissals are for everything that is put together from several balls.
+- It is a dialog of the browser, as for sharing. So Escape and the focus work without own code. It hides the page behind it while it is open.
+- The table of the scorecard is now in Table.tsx, and Grid.tsx takes any numbers at the bottom, so that both are used again.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Frontend | 243 of 243, 21 of them new, and the type check, with npx vitest run --maxWorkers=3. The normal run before it failed in 5 tests while the match, the dev server and an open page used the laptop too. The ones looked at had reached the limit of 5 seconds. |
+| Rules broken on purpose (run-out for the bowler, byes for the bowler, current match kept, incomplete match kept, limit of 20 balls) | each one makes a test fail |
+| Runs, balls, wickets and economy of the current match against the scorecard of the server, in the local app | 28 of 28 lines the same |
+| All 22 players and both teams over 10 matches (2442 balls) against a second count in SQL: runs, balls, phases, wickets, dismissals, extras | no difference |
+| Playwright: the new insights test, axe on every tab, width and tap targets, charts, time machine | 13 of 13, with the UI from the Vite dev server. The others were not run again. |
+| Chrome at 360 px, opened from the race and from the scorecard | one request for the balls, no console errors |
+| The answer with 3000 balls | 1.5 MB, or 150 KB with gzip, which Caddy uses |
+| Backend | not run, because no backend file was changed |
+
 ## Known issues
+
+- Insights: they are loaded once, so a match that ends while the page is open is only in them after a reload.
+- Insights: while they are open, a screen reader does not hear wickets and boundaries by itself, because the browser hides the page behind a dialog.
+- Insights: the first opening loads up to 3000 balls. This was not measured on a slow mobile network, where the limit of 10 seconds for a request could be reached. Then there is an error with "Try again".
 
 - Player of the Match race: early in a match the list for the pick is short, for example 2 batters and 1 bowler after the first ball.
 - Player of the Match race: a pick is lost if the data of the website is deleted, and it is not the same on two devices.
@@ -975,7 +1007,7 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
-- Commit the player of the match race.
+- Commit the insights.
 - Push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).

@@ -63,7 +63,7 @@ export default function TotalsChart({ innings }: { innings: InningsOvers[] }) {
           left={LEFT}
           right={RIGHT}
           y={y}
-          overs={[0, 5, 10, 15, 20].map((over) => ({ over, x: x(over) }))}
+          labels={[0, 5, 10, 15, 20].map((over) => ({ text: over, x: x(over) }))}
           labelY={BOTTOM + 15}
         />
         {target !== null && (
