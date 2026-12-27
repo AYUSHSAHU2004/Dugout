@@ -3,7 +3,9 @@ package com.krikbuzz.prediction;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -49,6 +51,19 @@ public class PredictionStore {
                 UPDATE predictions SET status = 'void', points = 0
                 WHERE match_id = ? AND run = ? AND innings = ? AND over_no > ? AND status = 'open'
                 """, matchId, run, innings, over);
+    }
+
+    /** How many fans picked each bucket for one over. A fan has at most one pick for it, so every row is one fan. */
+    Map<String, Integer> countPicks(String matchId, int run, int innings, int over) {
+        Map<String, Integer> picks = new LinkedHashMap<>();
+        PredictionRules.BUCKETS.forEach(bucket -> picks.put(bucket, 0));
+        jdbc.query("""
+                SELECT bucket, count(*) AS fans FROM predictions
+                WHERE match_id = ? AND run = ? AND innings = ? AND over_no = ? GROUP BY bucket
+                """, row -> {
+            picks.put(row.getString("bucket"), row.getInt("fans"));
+        }, matchId, run, innings, over);
+        return picks;
     }
 
     MyPredictions findMine(long userId, String matchId) {

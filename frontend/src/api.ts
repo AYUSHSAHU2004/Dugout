@@ -11,6 +11,7 @@ import type {
   OverRef,
   OversAnswer,
   Prediction,
+  Pulse,
   Session,
 } from './types'
 
@@ -98,6 +99,11 @@ export function predict(matchId: string, { innings, over }: OverRef, bucket: Buc
 
 export function getMyPredictions(matchId: string, token: string) {
   return request<MyPredictions>(`${matchPath(matchId)}/predictions/me`, { headers: tokenHeader(token) })
+}
+
+/** How the fans picked for an over of the current run. Public. 409 while the over can still be picked. */
+export function getPulse(matchId: string, { innings, over }: OverRef) {
+  return request<Pulse>(`${matchPath(matchId)}/predictions/pulse?innings=${innings}&over=${over}`)
 }
 
 /** Public. With a token, the answer also has the fan's own row. */

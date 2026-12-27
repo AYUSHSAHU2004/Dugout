@@ -112,6 +112,9 @@ export type Prediction = OverRef & {
 /** The newest predictions first. The totals count all of them. */
 export type MyPredictions = { predictions: Prediction[]; points: number; exact: number; played: number }
 
+/** How all fans together picked for one over that has started. */
+export type Pulse = OverRef & { fans: number; picks: Record<Bucket, number> }
+
 export type LeaderboardRow = {
   rank: number
   userId: number

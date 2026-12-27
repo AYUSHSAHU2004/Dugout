@@ -41,6 +41,18 @@ npm run e2e
 
 The backend and frontend tests never call a real AI provider. The browser tests send nothing to one either, but if `.env` has a commentary key, the running app may write a live line while they watch the match.
 
+## Crowd pulse
+
+As soon as an over starts, nobody can predict it any more. From then on the Predict tab shows how all fans picked for it: a bar for each of the three buckets, the number of fans, and the fan's own pick marked with "✓ Your pick". Everybody sees it, also without a login.
+
+`GET /api/matches/{id}/predictions/pulse?innings=1&over=12` returns `{"run":7,"innings":1,"over":12,"fans":3,"picks":{"0-5":1,"6-10":2,"11+":0}}` for the current run.
+
+- **Nobody can copy the crowd.** Before the over starts the answer is 409, without any number. [PulseController](backend/src/main/java/com/krikbuzz/prediction/PulseController.java) asks the same rule, on the same row of the database, that decides if a prediction is still accepted.
+- It returns only counts, never names.
+- The picks of a started over cannot change, so the answer is kept in Redis for 5 minutes. If Redis is down, the database answers.
+- The page asks once for each over, and only while the Predict tab is open. There is no extra WebSocket message.
+- With fewer than 5 fans it shows "2 of 3 fans" and no percentage. Percentages are rounded, so they can add up to 99 or 101. The number of fans is always next to them.
+
 ## Charts
 
 The Scorecard tab has a second view, **Charts**, with the runs of each over as bars (a W above the bar for each wicket) and the total of both innings as two lines, with the target in a chase. They are plain SVG without a chart library. The two lines differ in their style and have labels, so nobody needs to tell colours apart, and a table with the same numbers is there for screen readers.

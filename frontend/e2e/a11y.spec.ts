@@ -25,6 +25,12 @@ async function fillTabs(page: Page) {
   for (const [path, json] of Object.entries(answers)) {
     await page.route(`**/api/matches/demo/${path}`, (route) => route.fulfill({ json }))
   }
+  // The real answer, because it must be about the over that is being bowled, but with a crowd.
+  await page.route('**/api/matches/demo/predictions/pulse?*', async (route) => {
+    const response = await route.fetch()
+    const picks = { '0-5': 2, '6-10': 5, '11+': 1 }
+    await route.fulfill({ response, json: { ...(await response.json()), fans: 8, picks } })
+  })
 }
 
 async function expectNoSeriousIssues(page: Page, where: string) {
@@ -45,6 +51,7 @@ for (const who of ['guest', 'fan']) {
       const name = (await tab.textContent())!
       if (name === 'Chat') await expect(page.getByText('Well played')).toHaveCount(3)
       if (name === 'Predict' && who === 'fan') await expect(page.getByText('+10 Exact')).toBeVisible()
+      if (name === 'Predict') await expect(page.getByText(/63%, 5 fans/)).toBeVisible()
       await expectNoSeriousIssues(page, name)
     }
   })

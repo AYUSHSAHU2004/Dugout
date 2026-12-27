@@ -27,6 +27,7 @@ import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
 import { usePredictions } from './usePredictions'
+import { usePulse } from './usePulse'
 import { useSaveSnapshot } from './useSaveSnapshot'
 import { useScorecard } from './useScorecard'
 import { useSummaries } from './useSummaries'
@@ -45,6 +46,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const leaderboard = useLeaderboard(matchId, session?.token, live.connections, live.leaderboard)
   const isDesktop = useIsDesktop()
   const [chosenTab, setChosenTab] = useState<Tab>(TAB_OF_HASH[location.hash] ?? 'Feed')
+  const pulse = usePulse(matchId, live.balls.at(-1), chosenTab === 'Predict', live.connections)
   const userId = session?.user.id
   const chatVisible = chosenTab === 'Chat'
   const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
@@ -124,6 +126,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           loggedIn={session !== null}
           offline={offline}
           picks={picks}
+          pulse={pulse}
         />
         <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} offline={offline} />
       </>

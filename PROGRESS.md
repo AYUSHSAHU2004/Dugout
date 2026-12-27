@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the evaluator admin is committed (`197a1b4`), and its deploy was running in another chat on the evening of 27 Dec. The result of that deploy is not noted here yet. The Audio tab and "Share this moment" are finished, but not committed and not deployed.
+Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The crowd pulse is finished, but not committed and not deployed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -72,6 +72,7 @@ Each phase starts only when its prompt is pasted.
 - Time machine: a slider in the Scorecard tab and GET /api/matches/{id}/scorecard?atSeq=, which shows the scorecard after any ball of the current match
 - Audio tab: a radio for big moments, and questions by voice with a spoken answer. Only the frontend was changed.
 - Share this moment: a picture of a wicket, four, six or innings summary, made in the browser. Only the frontend was changed.
+- Crowd pulse: how all fans picked for an over, as three bars in the Predict tab as soon as the over has started, with the new public endpoint GET /api/matches/{id}/predictions/pulse; 590 backend and 192 frontend tests in total
 
 ## Decisions
 
@@ -823,7 +824,30 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | Playwright tests in e2e/ | not run, because they need the whole app in Docker |
 | Backend | not run, because no backend file was changed |
 
+## Crowd pulse decisions
+
+- The lock check is PredictionRules.runFor on the match row, the same as for a prediction. In the last over of a match, innings 1 over 1 is open for the next run, but the pulse is always about the current run, so there it counts as locked.
+- The match row is read without a lock. A prediction holds a shared lock until it is saved, and the first ball of the over waits for that. So whoever sees this ball also sees every pick.
+- The match row is read for every request, because only it knows if the over is locked. Only the counting is saved by Redis.
+- At most 2 of these requests work at the same time on each instance, as for the time machine. All pages ask in the same moment, and the next ball needs a connection too.
+- The page takes the over of the newest ball. That is always the last over that has started, so the card stays until the first ball of the next over.
+- The page asks only while the Predict tab is open. An answer is kept, so switching tabs does not ask again.
+- No live region, because the card changes with every over. A screen reader finds it under its heading.
+- An over without picks keeps the three bars, empty and with "0 fans", so that the page below does not jump.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Backend | 590 of 590, 21 of them new |
+| Frontend | 192 of 192, 9 of them new, one file at a time, and the type check |
+| Playwright: axe on every tab, width and tap targets from 320 px on, signup and predict | 10 of 10. The other browser tests were not run again. After them only the look of an over without picks was changed. |
+| Local app with real picks of 3 and 6 fans, Chrome at 320 and 360 px | 409 before the lock, exact counts after it, one request for each over, no sideways scroll, no console errors |
+
 ## Known issues
+
+- Crowd pulse: there is no index for the picks of one over, so counting reads the whole table once for each over (then Redis has it). The leaderboard already does the same. With very many predictions both would need more.
+- Crowd pulse: if a new match starts at the moment the page asks for the last over of the old one, the card shows its grey shape until the first ball arrives, about 2 seconds.
 
 - Audio tab: never heard on a real phone (see OPEN). Which voice speaks, and how well it says the names, depends on the device.
 - Audio tab: with a screen reader, big moments are heard twice while the radio is on, once from each voice. Mute helps.
@@ -922,8 +946,8 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
-- Commit the Audio tab and "Share this moment", and deploy them when the other deploy is finished.
-- Commit, push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
+- Commit the crowd pulse. Then build the player of the match race and the fan pick.
+- Push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
 - Phase 15 (contract tests), when its prompt is pasted.

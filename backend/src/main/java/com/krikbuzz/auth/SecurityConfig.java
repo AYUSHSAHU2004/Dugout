@@ -31,6 +31,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(rules -> rules
                         .requestMatchers("/api/matches/*/simulate").hasRole("ADMIN")
+                        // Counts only, no names. This must come before the rule for all other predictions.
+                        .requestMatchers(HttpMethod.GET, "/api/matches/*/predictions/pulse").permitAll()
                         .requestMatchers("/api/matches/*/predictions/**").authenticated()
                         // Everybody may read the chat.
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/chat").authenticated()

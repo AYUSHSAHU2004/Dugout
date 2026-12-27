@@ -69,6 +69,7 @@ function Page(props: PageProps) {
       <PredictPanel
         matchId="demo" next={next} nextHasStarted={started} nextError={null} onRetryNext={() => {}}
         latest={makeBall(100, { ...NEXT, over: 12 })} loggedIn={loggedIn} offline={offline} picks={picks}
+        pulse={{ pulse: null, error: null, retry: () => {} }}
       />
       <Leaderboard board={board} userId={loggedIn ? 5 : undefined} mine={picks.mine} offline={offline} />
     </>

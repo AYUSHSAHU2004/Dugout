@@ -4,7 +4,9 @@ import { Link } from '../router'
 import type { Ball, OverRef, Prediction } from '../types'
 import { endsOver, sameOver } from './ballText'
 import { bucketText, BUCKETS, countText, overName, resultText } from './predictionText'
+import PulseCard from './PulseCard'
 import type { Picks } from './usePredictions'
+import type { PulseState } from './usePulse'
 
 const SHOWN_PICKS = 5
 
@@ -18,10 +20,11 @@ type Props = {
   loggedIn: boolean
   offline: boolean
   picks: Picks
+  pulse: PulseState
 }
 
 export default function PredictPanel(props: Props) {
-  const { matchId, next, nextHasStarted, nextError, onRetryNext, latest, loggedIn, offline, picks } = props
+  const { matchId, next, nextHasStarted, nextError, onRetryNext, latest, loggedIn, offline, picks, pulse } = props
   return (
     <>
       <section aria-labelledby="next-over" className="mt-4 rounded-lg border border-line bg-panel p-4">
@@ -59,6 +62,15 @@ export default function PredictPanel(props: Props) {
           <Buckets next={next} locked={nextHasStarted} offline={offline} picks={picks} />
         )}
       </section>
+      {/* The newest ball belongs to the newest over that has started, and so to the last one that is locked. */}
+      {latest && (
+        <PulseCard
+          over={latest}
+          pulse={pulse}
+          myBucket={picks.mine?.predictions.find((prediction) => sameOver(prediction, latest))?.bucket}
+          offline={offline}
+        />
+      )}
       {loggedIn && picks.mine === null && !picks.loadError && !offline && (
         <div aria-hidden="true" className="mt-6 h-32 animate-pulse rounded-lg bg-line" />
       )}
