@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is finished, but not committed.
+Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is finished, but not committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -66,6 +66,7 @@ Each phase starts only when its prompt is pasted.
 - Match charts: runs in each over and total runs, in the Scorecard tab, with the new public endpoint GET /api/matches/{id}/overs
 - Phase 13 Part B: two app instances behind Caddy, presence as the total of both, a takeover without a pause after a clean stop, a deploy that replaces one instance after the other, and tools/loadtest/two-instances.js; 544 backend, 123 frontend and 27 browser tests in total, with the charts
 - "Catch me up": a card above the feed for a fan who missed 6 or more balls. Only the frontend was changed.
+- Time machine: a slider in the Scorecard tab and GET /api/matches/{id}/scorecard?atSeq=, which shows the scorecard after any ball of the current match
 
 ## Decisions
 
@@ -698,8 +699,34 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 | Playwright, phone and desktop | 29 of 29, 2 of them new: the numbers of the card against the server after 18 seconds offline, and width, axe and keyboard at 320 px |
 | In Chrome at 320 and 360 px | the same innings, a new innings, a new match and a long time away. At 1280 px only a new match. No sideways scroll. |
 
+**Size of the first answer.** Whoever opens the app again can get up to 3000 balls at once. Measured on the live server on 27 Dec: 1,526,698 bytes of JSON, and over the network 160,623 to 167,656 bytes with zstd and 165,854 with gzip. The first 60 balls are 4,487 bytes. The "encode" in the Caddyfile already does this, so nothing was changed.
+
+## Time machine decisions
+
+- There is no second scoring. Ball.delivery() turns a stored ball back into what ScoreEngine needs, and the engine starts the run again from its first ball.
+- The JSON is the one of GET /api/matches/{id}, so the UI draws it with the same Scorecard component.
+- No cache. A request reads at most one run from an index and scores it again, which took 16 ms on this laptop in over 6 of innings 2 (the slowest of 20 requests 25 ms). A cache would be one more thing that could be wrong.
+- At most 2 of these requests use the database at the same time, like Ask. So sliders can never take all connections from the next ball.
+- The limit is 120 a minute for each IP and not less, because many phones of one mobile network can share an IP.
+- The slider needs the first ball of the run and the ends of the overs. The page takes them from GET /balls, once, when the Table view is opened, and only as many balls as the run can have: its legal balls plus its extras. So the new endpoint stays the only one.
+- The right end of the slider is live. The live table is loaded after every over and every wicket, as before.
+- "Over 7.3" is the overs text of the ball. A wide has the same text as the ball before it, so the line above the slider also says what happened on the ball.
+- After a new match has started, the slider is hidden until "Back to live", because the server answers only for the current match.
+- The banner stays below the scoreboard while the fan scrolls, so that old numbers are never taken for live ones.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Backend | 561 of 562, 18 of them new. RateLimiterTest.theWindowSlides failed: Redis said 644 ms and the test allows 600. This is the known clock problem of Docker on this laptop. |
+| Frontend | 149 of 149, 11 of them new, one file at a time (npx vitest run --no-file-parallelism). The normal run failed three times, with 1, 9 and 6 tests. In the last two these were the 5-second limit, or tests that came right after such a one. The laptop was short of memory and busy with other programs. |
+| Playwright, phone and desktop | 31 of 31, 2 of them new: the keyboard, the table against the server, the longer slider, and width, tap targets and axe from 320 px on |
+
 ## Known issues
 
+- /ws is compressed (permessage-deflate), although LiveConfig tries to turn that off and "Phase 5 decisions" says it is off. Seen on the live server on 27 Dec: the first byte of a message is c1, which marks a compressed one. An empty list of extensions makes Tomcat use its own. The load tests measured it like this, so it is no new problem. Not changed, because it is part of how balls are sent.
+- Time machine: on a phone, whoever goes to another tab comes back to the live scorecard.
+- Time machine: if the match ends before a scorecard is loaded, that scorecard cannot be loaded any more. The page says so.
 - Catch me up: two short breaks one after the other, for example 4 balls each, show no card. Each of them alone is too short.
 - Catch me up: on a phone, if another tab is open when the fan comes back, the card waits in the Feed tab until that is opened, also if that is much later. Screen readers hear it at once.
 - Catch me up: if the app was closed from a hidden tab and is then opened without a network, the saved balls can start after the last one seen. Then the card says "You were away a long time", also after a few minutes.
@@ -1173,3 +1200,25 @@ Without the lock, the prediction could read "not started", then the ball could b
 4. useCatchUp sees "live" and "visible" after a time away, and calls catchUpOf(last seen, balls).
 5. catchUpOf takes all balls with a higher seq. Fewer than 6: no card. A hole after the last seen ball: only the current score. Otherwise it starts a new sum whenever the run or the innings of a ball is another one.
 6. The feed shows the card, and a hidden element with role="status" gets the same as one text. That text does not change any more, so it is read out once.
+
+## EXPLAIN: Time machine
+
+**What was built.** A fan can go back to any ball of the current match and see the whole scorecard of that moment.
+
+**The files.**
+
+- match/ScorecardController.java: the endpoint. It checks the limit, reads the balls and lets ScoreEngine score them again.
+- match/Ball.java: delivery() is new. It is the way back from the ball JSON to the score engine.
+- live/TimeMachine.tsx: the slider, the four buttons and the banner.
+- live/useRunBalls.ts: gets all balls of the current run, so that the slider knows where it begins.
+- live/usePastScorecard.ts: loads one old scorecard, after the slider has stopped.
+
+**How the data flows.**
+
+1. The Scorecard tab opens. The live feed has only the newest balls, so useRunBalls loads the rest of the run once.
+2. The fan moves the slider to a ball. The banner and the text above the slider change at once, because the page already has this ball.
+3. Every move starts a wait of 0.3 seconds again and marks the request before as ignored. Only when the slider rests, GET /scorecard?atSeq= is sent.
+4. The server reads the match row and the balls of its run up to atSeq. If the last of them is not atSeq, the answer is 400.
+5. It starts the run with the same two teams and applies ball after ball. The state after the last one becomes the answer.
+6. Meanwhile new balls arrive over the WebSocket. The scoreboard shows them, and the slider gets longer. The fan stays at their ball.
+7. "Back to live" forgets the chosen ball, and the live scorecard is shown again.

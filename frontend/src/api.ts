@@ -68,6 +68,11 @@ export function getMatch(matchId: string) {
   return request<MatchDetails>(matchPath(matchId))
 }
 
+/** The scorecard as it was after a ball of the current run. Public. */
+export function getScorecardAt(matchId: string, seq: number) {
+  return request<MatchDetails>(`${matchPath(matchId)}/scorecard?atSeq=${seq}`)
+}
+
 /** The current run, over by over. Public. */
 export function getOvers(matchId: string) {
   return request<OversAnswer>(`${matchPath(matchId)}/overs`)

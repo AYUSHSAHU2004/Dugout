@@ -47,6 +47,17 @@ The Scorecard tab has a second view, **Charts**, with the runs of each over as b
 
 The numbers come from `GET /api/matches/{id}/overs`, for the current run. It only reads the score that is stored with every ball, so it always equals the scorecard, including extras and an over that is not finished. The page asks for it when the view is opened and after every over.
 
+## Time machine
+
+The Scorecard tab has a slider over the current match. It goes to any ball of either innings, also ball by ball and over by over with the buttons or the arrow keys, and shows the full scorecard exactly as it was after that ball. A banner says "Viewing over 7.3, not live" and has a "Back to live" button. The live score at the top keeps running.
+
+`GET /api/matches/{id}/scorecard?atSeq=<seq>` returns the same JSON as `GET /api/matches/{id}`, for that moment. The server takes the stored balls of the run up to this one and scores them again with [ScoreEngine](backend/src/main/java/com/krikbuzz/scoring/ScoreEngine.java), the same code that scored them live. So there is no second set of rules that could disagree. A test bowls a full match and compares the answer for every ball with the scorecard of that moment.
+
+- Only balls of the current match are allowed. Any other seq is a 400, and an unknown match a 404.
+- The limit is 120 requests a minute for each IP. It is counted in Redis, so for both app instances together.
+- The page asks only when the slider has not moved for 0.3 seconds, and ignores an answer for an older position.
+- If a new match starts in the meantime, the banner says so. The old scorecard stays until the fan taps "Back to live".
+
 ## Two app instances
 
 On the server the app runs twice behind Caddy, and both instances share PostgreSQL and Redis.
@@ -80,6 +91,7 @@ A fan who missed 6 or more balls sees a card above the feed: how many balls, the
 
 - The browser adds it up from the missed balls, which it gets anyway. There is no extra endpoint and no AI. The last ball that was on the screen is remembered in localStorage.
 - If a new innings or a new match has started, the card says so and lists each innings alone. After a long time it shows only the innings the fan left and the one now.
+- Opening the app again after 2 hours loads up to 3000 balls. That is 1.5 MB of JSON, and about 160 KB as it is sent, because Caddy compresses it (measured on the live server).
 - After more than 3000 missed balls (about 2 hours) the server does not send them all. The card then says "You were away a long time. Here's the match now", with the current score only.
 - "Show missed balls" goes to the first missed ball. The feed draws at most 300 rows, so after a longer time it goes to the oldest row.
 - The card closes after 30 seconds, but not while the mouse or the focus is on it, or while the fan has scrolled down. Screen readers hear it once.

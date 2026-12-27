@@ -1,9 +1,11 @@
 package com.krikbuzz.match;
 
 import com.krikbuzz.scoring.Delivery;
+import com.krikbuzz.scoring.ExtraType;
 import com.krikbuzz.scoring.InningsScore;
 import com.krikbuzz.scoring.MatchState;
 import com.krikbuzz.scoring.Wicket;
+import com.krikbuzz.scoring.WicketKind;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -38,6 +40,14 @@ public record Ball(String type, String matchId, long seq, int run, int innings, 
     Ball withCommentaryAndTime(String newCommentary, Instant newTs) {
         return new Ball(type, matchId, seq, run, innings, over, ballInOver, legal, batter, nonStriker, bowler,
                 runsBat, extras, extraType, runs, wicket, shot, zone, score, newCommentary, newTs);
+    }
+
+    /** The way back: what the score engine needs to score this ball again. */
+    Delivery delivery() {
+        ExtraType extra = extraType == null ? null : ExtraType.valueOf(extraType.toUpperCase(Locale.ROOT));
+        Wicket out = wicket == null ? null : new Wicket(wicket.playerOut(),
+                WicketKind.valueOf(wicket.kind().toUpperCase(Locale.ROOT)), wicket.fielder());
+        return new Delivery(runsBat, extras, extra, out);
     }
 
     private static WicketInfo wicketInfo(Wicket wicket) {

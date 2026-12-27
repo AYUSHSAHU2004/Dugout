@@ -15,6 +15,7 @@ import Scorecard from './Scorecard'
 import ScorecardTab from './ScorecardTab'
 import StatusPill from './StatusPill'
 import Tabs, { type Tab } from './Tabs'
+import TimeMachine from './TimeMachine'
 import { sameOver } from './ballText'
 import { isHighlight, newsOf, useBigMoment } from './bigMoment'
 import { spokenText } from './catchUp'
@@ -100,7 +101,11 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
     Feed: feed,
     Scorecard: (
       <ScorecardTab
-        table={<Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />}
+        table={
+          <TimeMachine matchId={matchId} balls={live.balls} details={scorecard.details} offline={offline}>
+            <Scorecard details={scorecard.details} error={scorecard.error} onRetry={scorecard.retry} />
+          </TimeMachine>
+        }
         charts={<Charts matchId={matchId} balls={live.balls} connections={live.connections} offline={offline} />}
       />
     ),

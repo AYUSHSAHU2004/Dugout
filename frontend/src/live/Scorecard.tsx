@@ -3,9 +3,10 @@ import type { ApiError } from '../api'
 import type { InningsCard, MatchDetails } from '../types'
 import ErrorBox from '../ErrorBox'
 
-type Props = { details: MatchDetails; error: ApiError | null; onRetry: () => void }
+/** past: an older one, which never changes. */
+type Props = { details: MatchDetails; error?: ApiError | null; onRetry?: () => void; past?: boolean }
 
-export default function Scorecard({ details, error, onRetry }: Props) {
+export default function Scorecard({ details, error, onRetry, past = false }: Props) {
   // The innings being played comes first.
   const innings = details.scorecard.toReversed()
   return (
@@ -19,7 +20,7 @@ export default function Scorecard({ details, error, onRetry }: Props) {
           {innings.map((card) => (
             <Innings key={card.innings} card={card} />
           ))}
-          <p className="pb-6 text-sm text-haze">Updated after every over and every wicket.</p>
+          {!past && <p className="pb-6 text-sm text-haze">Updated after every over and every wicket.</p>}
         </>
       )}
     </div>
