@@ -9,6 +9,37 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
+# The two app instances are the same, except for their name. Both talk to the same database and Redis.
+x-app: &app
+  image: ghcr.io/ayushsahu2004/dugout:${IMAGE_TAG:-latest}
+  restart: unless-stopped
+  # Hands over all LLM_* settings. The values under "environment" win over the ones in the file.
+  env_file: .env
+  environment:
+    PORT: 8080
+    DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
+    DB_USER: krikbuzz
+    DB_PASSWORD: ${DB_PASSWORD:?is missing in .env}
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?is missing in .env}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:?is missing in .env}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?is missing in .env}
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  # The app needs up to 8 seconds to finish its requests.
+  stop_grace_period: 20s
+  mem_limit: ${APP_MEMORY:-400m} # deploy.sh --one gives a single instance 512m.
+  logging: *logging
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 5
+    start_period: 90s
+
 services:
   # The only container that can be reached from the internet.
   caddy:
@@ -32,35 +63,8 @@ services:
       retries: 3
       start_period: 10s
 
-  app:
-    image: ghcr.io/ayushsahu2004/dugout:${IMAGE_TAG:-latest}
-    restart: unless-stopped
-    # Hands over all LLM_* settings. The values under "environment" win over the ones in the file.
-    env_file: .env
-    environment:
-      PORT: 8080
-      DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
-      DB_USER: krikbuzz
-      DB_PASSWORD: ${DB_PASSWORD:?is missing in .env}
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:?is missing in .env}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?is missing in .env}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?is missing in .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    # The app needs up to 8 seconds to finish its requests and give up the simulator lease.
-    stop_grace_period: 20s
-    mem_limit: 512m
-    logging: *logging
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-      start_period: 90s
+  app1: *app
+  app2: *app
 
   postgres:
     image: postgres:17-alpine

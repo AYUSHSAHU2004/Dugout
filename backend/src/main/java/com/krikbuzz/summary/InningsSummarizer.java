@@ -51,15 +51,23 @@ public class InningsSummarizer {
     /** Runs on the thread of the match after the ball is stored, so it only leaves a task for the worker. */
     @EventListener
     public void onBallCommitted(BallCommitted event) {
+        Ball ball = event.ball();
         if (event.inningsEnded()) {
-            Ball ball = event.ball();
             worker.execute(() -> summarize(ball.matchId(), ball.run(), ball.innings()));
+        } else if (event.overResult() != null && ball.over() == 1) {
+            // Another instance may have bowled the end of the innings before and crashed before it stored the
+            // summary. Now, one over later, a healthy one is long done, so usually this finds it and does nothing.
+            if (ball.innings() == 2) {
+                worker.execute(() -> summarize(ball.matchId(), ball.run(), 1));
+            } else {
+                worker.execute(() -> summarize(ball.matchId(), ball.run() - 1, 2));
+            }
         }
     }
 
     /**
      * If the app stopped after the last ball of an innings but before its summary was stored, this makes up for
-     * it. No balls are bowled while the app is down, so only the newest finished innings can be without one.
+     * it at the next start. If another instance went on meanwhile, onBallCommitted has done it there.
      */
     @EventListener(ApplicationReadyEvent.class)
     void summarizeNewestFinishedInnings() {
@@ -99,7 +107,7 @@ public class InningsSummarizer {
         InningsFacts facts = InningsFacts.of(balls);
         List<String> players = new ArrayList<>(match.state().battingFirst().players());
         players.addAll(match.state().battingSecond().players());
-        boolean watched = feeds.find(match.id()).clientCount() > 0;
+        boolean watched = feeds.find(match.id()).isWatched();
         List<HighlightLine> lines = writer.write(Highlight.pickThree(facts), players, watched);
 
         Ball last = balls.getLast();

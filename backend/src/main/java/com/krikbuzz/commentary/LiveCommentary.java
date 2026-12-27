@@ -93,7 +93,7 @@ public class LiveCommentary {
     public void onBallCommitted(BallCommitted event) {
         Ball ball = event.ball();
         boolean bigMoment = ball.wicket() != null || ball.runsBat() == 6;
-        if (bigMoment && feeds.find(ball.matchId()).clientCount() > 0) {
+        if (bigMoment && feeds.find(ball.matchId()).isWatched()) {
             worker.execute(() -> replaceLine(ball));
         }
     }

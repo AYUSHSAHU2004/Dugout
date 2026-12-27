@@ -4,11 +4,13 @@ import com.krikbuzz.auth.AuthResponse;
 import com.krikbuzz.llm.FakeLlmClient;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
@@ -80,6 +82,23 @@ public abstract class IntegrationTest {
 
     protected static void unfreezeRedis() {
         redis.getDockerClient().unpauseContainerCmd(redis.getContainerId()).exec();
+    }
+
+    /** A second app instance next to the one of the test, with the same database and Redis. Close it at the end. */
+    protected static ConfigurableApplicationContext startSecondInstance() {
+        return new SpringApplicationBuilder(KrikbuzzApplication.class).run(
+                "--server.port=0",
+                "--DB_URL=" + postgres.getJdbcUrl(),
+                "--DB_USER=" + postgres.getUsername(),
+                "--DB_PASSWORD=" + postgres.getPassword(),
+                "--REDIS_URL=redis://" + redis.getHost() + ":" + redis.getMappedPort(6379),
+                "--JWT_SECRET=" + JWT_SECRET,
+                "--ADMIN_EMAIL=" + ADMIN_EMAIL,
+                "--ADMIN_PASSWORD=" + ADMIN_PASSWORD,
+                "--SIM_INTERVAL_MS=3600000",
+                // No keys, so it never calls a real provider.
+                "--LLM_COMMENTARY_API_KEY=", "--LLM_ASK_API_KEY=", "--LLM_MODERATION_API_KEY=",
+                "--LLM_SUMMARY_API_KEY=");
     }
 
     @LocalServerPort

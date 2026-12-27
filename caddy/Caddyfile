@@ -11,12 +11,26 @@
 
 	# WebSockets work without any setting. Caddy has no idle limit for an open one, so a quiet /ws stays
 	# open as long as both sides want it. The app sends pings and closes the dead ones after 60 seconds.
-	reverse_proxy app:8080 {
+	reverse_proxy app1:8080 app2:8080 {
+		# A new fan goes to the instance with fewer open connections.
+		lb_policy least_conn
+
+		# Asks both instances every 2 seconds, and sends nobody to one that does not answer.
+		health_uri /api/health
+		health_interval 2s
+		health_timeout 2s
+		# If an instance cannot be reached at all, leave it alone for 5 seconds.
+		fail_duration 5s
+		# After a crash its address does not answer. Do not wait the usual 3 seconds before trying the other one.
+		transport http {
+			dial_timeout 1s
+		}
+
 		# The address of the connection itself. This replaces any X-Real-IP that the caller sent, so nobody
 		# can make up an IP to get around the login limit or the question limit.
 		header_up X-Real-IP {remote_host}
 
-		# While the app restarts during a deploy, requests wait for it instead of failing at once.
+		# If no instance answers, requests wait for one instead of failing at once.
 		lb_try_duration 30s
 	}
 }

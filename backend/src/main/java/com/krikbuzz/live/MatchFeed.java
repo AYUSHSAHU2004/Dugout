@@ -19,6 +19,9 @@ public class MatchFeed {
     private final ConcurrentSkipListMap<Long, String> ring = new ConcurrentSkipListMap<>();
     private final Set<LiveClient> clients = ConcurrentHashMap.newKeySet();
 
+    // The fans of this match on the other app instances, a few seconds old at most.
+    private volatile long fansElsewhere;
+
     // The newest ball in the ring. Only used inside the synchronized methods.
     private long lastSeq;
 
@@ -95,7 +98,26 @@ public class MatchFeed {
         clients.remove(client);
     }
 
+    /** Only the fans on this instance. */
     public int clientCount() {
         return clients.size();
+    }
+
+    /** Is anybody watching, on any instance? If not, no AI call is worth it. */
+    public boolean isWatched() {
+        return clientCount() > 0 || fansElsewhere > 0;
+    }
+
+    /** Tells the other instances about our fans, and our fans how many there are in total. */
+    void updatePresence(Presence presence) {
+        int fansHere = clientCount();
+        fansElsewhere = presence.report(matchId, fansHere);
+        broadcast("{\"type\":\"presence\",\"count\":" + (fansHere + fansElsewhere) + "}");
+    }
+
+    /** Closes every connection. The fans come back by themselves, and Caddy sends them to the other instance. */
+    void disconnectAll(Presence presence) {
+        clients.forEach(LiveClient::stop);
+        presence.report(matchId, 0);
     }
 }

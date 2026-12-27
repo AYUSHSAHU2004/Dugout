@@ -113,6 +113,15 @@ public class MatchStore {
         return balls.isEmpty() ? null : balls.getFirst();
     }
 
+    /** true if the last ball is at least this old, or if there is none. Only the database's clock is used. */
+    public boolean isBallDue(String matchId, long intervalMs) {
+        List<Boolean> due = jdbc.queryForList("""
+                SELECT created_at <= clock_timestamp() - ? * interval '1 millisecond' FROM balls
+                WHERE match_id = ? ORDER BY seq DESC LIMIT 1
+                """, Boolean.class, intervalMs, matchId);
+        return due.isEmpty() || due.getFirst();
+    }
+
     /** 0 if the match has no balls yet. */
     public long oldestSeq(String matchId) {
         return jdbc.queryForObject("SELECT coalesce(min(seq), 0) FROM balls WHERE match_id = ?", Long.class, matchId);

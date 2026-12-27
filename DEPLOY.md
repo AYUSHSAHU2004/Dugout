@@ -1,11 +1,11 @@
 # Deploy
 
-The live site runs on one server, an AWS EC2 instance (t3a.small) in Mumbai: Ubuntu 24.04, 2 CPUs, 2 GB memory, 20 GB disk. Four containers run there, described in [docker-compose.prod.yml](docker-compose.prod.yml).
+The live site runs on one server, an AWS EC2 instance (t3a.small) in Mumbai: Ubuntu 24.04, 2 CPUs, 2 GB memory, 20 GB disk. Five containers run there, described in [docker-compose.prod.yml](docker-compose.prod.yml).
 
 | Container | What it is | Memory limit |
 |---|---|---|
 | caddy | Takes all traffic from the internet on ports 80 and 443, and has the HTTPS certificate | 128 MB |
-| app | The app, with the UI inside | 512 MB |
+| app1, app2 | The app, with the UI inside, twice. Fans are split between them. Only one of them bowls the balls. | 400 MB each |
 | postgres | PostgreSQL 17. Its data is in the volume `dugout_postgres-data`. | 384 MB |
 | redis | Redis 8. Nothing permanent lives only there. | 128 MB |
 
@@ -14,7 +14,7 @@ The live site runs on one server, an AWS EC2 instance (t3a.small) in Mumbai: Ubu
 | Live URL | https://dugout-cricket.duckdns.org |
 | Server | `ubuntu@52.66.78.63`, folder `~/dugout` |
 | Live since | 26 Dec 2026, 23:41 IST |
-| Pause in the demo match during a deploy | 14 seconds. The deploy itself takes about 25 seconds. |
+| Longest time between two balls during a deploy | With one instance, as it runs until the next deploy: 14 seconds, measured on the server. With two: 2.5 to 2.9 seconds, measured **only on a laptop** (see "Two app instances"). |
 | Pause during a reboot of the server | 45 seconds. Everything starts again by itself. |
 
 GitHub Actions builds the image and stores it at `ghcr.io/ayushsahu2004/dugout`. The server never builds anything. It only pulls.
@@ -67,11 +67,27 @@ ssh -i $HOME\keys\dugout.pem ubuntu@52.66.78.63 "grep ^ADMIN_ dugout/.env"
 2. If docker-compose.prod.yml, the Caddyfile or a script changed, copy the files again (step 1 above).
 3. Run `deploy.sh` (step 4 above).
 
-`deploy.sh` stops before it changes anything if a secret is missing or if the domain does not point to the server. Then it pulls the image, replaces what has changed, waits until all containers are healthy, asks the live link for `/api/health`, and prints the status.
+`deploy.sh` stops before it changes anything if a secret is missing or if the domain does not point to the server. Then it pulls the image and replaces one app instance after the other:
 
-The app stops and starts again, so no balls are bowled for about 14 seconds. Fans lose the connection and come back by themselves with their last seq. The match goes on with the next seq. If the Caddyfile changed too, fans are disconnected a second time.
+1. app2 is replaced. app1 bowls and has all the fans.
+2. When app2 is healthy, and Caddy has seen it, app1 is replaced. app2 bowls and has all the fans.
+3. It asks the live link for `/api/health` and prints the status.
+
+If the new app2 does not get healthy within 3 minutes, the script ends, and app1 goes on alone with the old version. Fans whose instance stops lose the connection and come back by themselves with their last seq. That can happen twice in one deploy, and once more if the Caddyfile changed.
+
+For some seconds the old and the new version run next to each other. So a database migration must not break the old version: add a column in one deploy, and remove an old one only in a later deploy. A page that is opened in exactly these seconds may ask the other version for a file it does not have. A reload helps.
+
+**The first deploy with two instances** needs nothing special. Copy the files (step 1 of "First deploy") and run `deploy.sh`. It starts app2, switches Caddy over, removes the old `app` container and starts app1.
 
 **Go back to an earlier version:** `bash ~/dugout/scripts/deploy.sh <full commit hash>`. Every commit on `main` that passed the tests has an image. This does not undo database changes.
+
+**Go back to one app instance:**
+
+```
+bash ~/dugout/scripts/deploy.sh --one
+```
+
+app1 then runs alone with 512 MB. app2 is there only during the deploy, so that the match goes on. Use `--one` at every later deploy too, because without it both are started again. Caddy needs no change: it sees that app2 is not there. Versions from before the two instances also need their own docker-compose.prod.yml, Caddyfile and scripts.
 
 ## Settings
 
@@ -108,9 +124,11 @@ On the server, in `~/dugout`:
 
 ```
 docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs -f app
+docker compose -f docker-compose.prod.yml logs -f app1 app2
 docker stats
 ```
+
+The newest line `This instance bowls demo now.` shows which instance bowls.
 
 ## Clean up after a test on the live link
 
@@ -125,7 +143,7 @@ The first line only shows what would be deleted, and the second deletes it. Only
 
 ## How full the server is
 
-Measured on the live server with 50 connected fans. Memory is the highest value of all test runs. CPU is the average while 20 users chat and 20 ask questions. The peak of 44% is from a run with only the 50 fans.
+Measured on the live server on 26 Dec with **one** app instance and 50 connected fans. Memory is the highest value of all test runs. CPU is the average while 20 users chat and 20 ask questions. The peak of 44% is from a run with only the 50 fans.
 
 | | Memory | CPU (100% = one of the 2) |
 |---|---|---|
@@ -135,9 +153,50 @@ Measured on the live server with 50 connected fans. Memory is the highest value 
 | redis | 36 of 128 MB | 2% |
 | Whole server | about 970 of 1911 MB still available | 77% idle |
 
-**Would a second app instance fit?** By these numbers yes, but it was not tried. It would need about 320 MB more, and about 650 MB would stay free. It is not comfortable: if every container used its full limit at the same time, the memory would not be enough, and the server would start to swap. A second instance would survive a crash of the first and could make deploys without a pause. It would not survive the loss of the server, because everything is on this one machine.
+**With two app instances** this was not measured on the server yet. A second instance needs about 320 MB, so about 650 MB should stay free. All limits together are 1440 MB, and the system itself uses about 440 MB. So even with every container at its limit, 1880 of the 1911 MB would be used. That is why each instance has 400 MB and not 512. After the first deploy, look at `free -m`.
 
 This server type may use only about 20% of its CPUs all the time. More than that uses up credits, and with much more load for hours it gets slower or costs extra. The normal load is well below that.
+
+## Two app instances
+
+Both instances do the same work, and they share PostgreSQL and Redis. Caddy sends a new fan to the instance with fewer open connections and asks both for their health every 2 seconds.
+
+All numbers here are from 27 Dec, from a laptop with Docker limited to 2 CPUs and the memory limits of the server. **They were not measured on the live server.** 50 fans were connected through Caddy, without HTTPS, and came back by themselves like the UI does. The normal time between two balls is 2.5 seconds.
+
+| What happens | Longest time between two balls | Longest wait of any fan |
+|---|---|---|
+| The instance that bowls is stopped (2 runs) | 2.5 and 2.6 s | 2.5 and 3.0 s |
+| The instance that bowls is killed, like a crash (2 runs) | 5.1 s and 5.1 s | 5.1 s and 5.1 s |
+| Deploy with two instances (3 runs) | 2.5, 2.6 and 2.9 s | 2.8, 3.1 and 3.2 s |
+| Switch from the old single `app` to two | 2.5 s | 3.1 s |
+| Switch from two to one, with `--one` | 3.4 s | 3.5 s |
+| Deploy with `--one` when only one runs | 2.6 s | 2.6 s |
+
+In all runs every fan got every ball once and in order. After a crash the other instance has to wait until the lease of the dead one is over. That takes 5 seconds from its last ball. The first ball of an instance that has just started can come up to 0.9 seconds late, because Java is still slow then. That is the reason for the 3.4 seconds. It can also happen in the other kinds of deploy, so a deploy usually stays under 3 seconds, but that is not guaranteed.
+
+**Load**, with 20 users who chat at the same time. Memory is the highest value.
+
+| | Two, 50 fans | Two, 200 fans | One, 50 fans | One, 200 fans |
+|---|---|---|---|---|
+| Slowest ball | 31 ms | 71 ms | 35 ms | 179 ms |
+| Longest wait between balls | 2.6 s | 2.7 s | 2.6 s | 2.8 s |
+| app1 | 336 of 400 MB | 357 of 400 MB | 293 of 512 MB | 377 of 512 MB |
+| app2 | 291 of 400 MB | 319 of 400 MB | - | - |
+| postgres (384 MB) | 93 MB | 94 MB | 68 MB | 69 MB |
+| caddy (128 MB) | 42 MB | 41 MB | 25 MB | 42 MB |
+| redis (128 MB) | 8 MB | 8 MB | 8 MB | 8 MB |
+
+**Is it as stable as one instance?** In these tests yes, and better when an instance stops or crashes. The weak point is memory: with 200 fans, app1 came within 43 MB of its limit. If an instance is killed for that, the other one goes on, and Docker starts it again. If `docker stats` shows an app above 380 MB on the server, or `free -m` shows less than 200 MB available, go back with `--one`.
+
+Two instances do not help if the server itself, PostgreSQL or Caddy is lost. There is only one of each.
+
+To measure a deploy on the live link, start this on your computer (in `tools/loadtest`), and run `deploy.sh` while it runs:
+
+```powershell
+node two-instances.js https://dugout-cricket.duckdns.org 50 90
+```
+
+It makes no accounts. But 50 fans more are shown while it runs.
 
 ## Disk
 
@@ -191,7 +250,7 @@ pg dropdb -U krikbuzz restore_test
 **This replaces all data in the database with the backup.** The app must be stopped, because it remembers the last seq in memory and would ignore the balls of an older database. On the server, in `~/dugout`:
 
 ```
-docker compose -f docker-compose.prod.yml stop app
+docker compose -f docker-compose.prod.yml stop app1 app2
 docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U krikbuzz -d krikbuzz --clean --if-exists --single-transaction < backups/<file>
 bash scripts/deploy.sh
 ```

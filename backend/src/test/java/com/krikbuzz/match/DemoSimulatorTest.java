@@ -3,6 +3,8 @@ package com.krikbuzz.match;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.krikbuzz.IntegrationTest;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,8 +64,8 @@ class DemoSimulatorTest extends IntegrationTest {
 
     @Test
     void tickBowlsOnlyWithTheLease() {
-        DemoSimulator first = new DemoSimulator(matchService, new SimLease(jdbc));
-        DemoSimulator second = new DemoSimulator(matchService, new SimLease(jdbc));
+        DemoSimulator first = simulator(0);
+        DemoSimulator second = simulator(0);
         long before = store.find("demo").lastSeq();
 
         first.tick();
@@ -71,14 +73,41 @@ class DemoSimulatorTest extends IntegrationTest {
         first.tick();
         assertThat(store.find("demo").lastSeq()).isEqualTo(before + 2);
 
-        first.releaseLease();
+        first.stop();
+        first.tick();
         second.tick();
         assertThat(store.find("demo").lastSeq()).isEqualTo(before + 3);
     }
 
     @Test
+    void theOtherInstanceGoesOnAtTheSamePace() throws Exception {
+        DemoSimulator first = simulator(500);
+        DemoSimulator second = simulator(500);
+        jdbc.update("UPDATE balls SET created_at = now() - interval '1 minute' WHERE match_id = 'demo'");
+        long before = store.find("demo").lastSeq();
+
+        // Both look every 0.1 seconds, as in the app. After a while, the one that bowls is asked to stop.
+        for (int i = 0; i < 40; i++) {
+            if (i == 20) {
+                first.stop();
+            }
+            first.tick();
+            second.tick();
+            Thread.sleep(100);
+        }
+
+        List<Ball> balls = store.findBalls("demo", before, Long.MAX_VALUE);
+        assertThat(balls).hasSizeBetween(5, 11);
+        for (int i = 1; i < balls.size(); i++) {
+            assertThat(balls.get(i).seq()).isEqualTo(balls.get(i - 1).seq() + 1);
+            assertThat(Duration.between(balls.get(i - 1).ts(), balls.get(i).ts()).toMillis())
+                    .isGreaterThanOrEqualTo(400).isLessThan(1500); // Up to one look before the 500 ms.
+        }
+    }
+
+    @Test
     void failedTickDoesNotStopTheNextOne() {
-        DemoSimulator simulator = new DemoSimulator(matchService, new SimLease(jdbc));
+        DemoSimulator simulator = simulator(0);
         long before = store.find("demo").lastSeq();
 
         jdbc.execute("ALTER TABLE balls RENAME TO balls_hidden");
@@ -91,5 +120,9 @@ class DemoSimulatorTest extends IntegrationTest {
 
         simulator.tick();
         assertThat(store.find("demo").lastSeq()).isEqualTo(before + 1);
+    }
+
+    private DemoSimulator simulator(long intervalMs) {
+        return new DemoSimulator(matchService, store, new SimLease(jdbc), intervalMs);
     }
 }

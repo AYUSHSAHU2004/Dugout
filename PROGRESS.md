@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 Part A (innings summary) and "every ball stays stored" are finished and tested on this laptop, but not committed and **not deployed yet**. Phase 13 Part B (two instances) is open. Phase 14 is done and committed.
+Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -18,6 +18,8 @@ Deadline: 27 Dec, 11:59 PM IST.
 
 - [ ] After the deploy of Phase 13 Part A: watch the end of an innings on the live link and see the card. In the log, look for "LLM SUMMARY: ok".
 - [ ] The free space on the server: `df -h /`. It could not be checked from here.
+- [ ] The first deploy with two instances: afterwards `docker stats` and `free -m` (DEPLOY.md, "Two app instances", says when to go back to one). To measure the pause, let `two-instances.js` run on your computer during the deploy. Nothing about two instances was measured on the server yet.
+- [ ] The charts on a real phone
 
 ## Phases
 
@@ -35,7 +37,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 10. AI commentary
 - [x] 11. Ask the match
 - [x] 12. Polish
-- [ ] 13. Part A (innings summary) is done. Part B (two instances) is open.
+- [x] 13. Part A (innings summary), match charts, and Part B (two instances)
 - [x] 14. Bonus: Part A (PWA) and Part B (voice). Done before 13, because the prompts came first.
 - [ ] 15. Contract tests
 - [ ] 16. Docs
@@ -60,6 +62,8 @@ Each phase starts only when its prompt is pasted.
 - Phase 14 Part B: voice input in English and Hindi, spoken answers, and Hindi questions in Devanagari for the keyword router; 477 backend, 107 frontend and 25 browser tests in total
 - Every ball stays stored: no more deleting, replay of at most 3000 balls over REST and WebSocket, checked with 500,000 balls
 - Phase 13 Part A: innings summary with 3 highlights, checked AI sentences, GET /summary, the innings_summary message, and the card in the feed; 530 backend, 111 frontend and 25 browser tests in total
+- Match charts: runs in each over and total runs, in the Scorecard tab, with the new public endpoint GET /api/matches/{id}/overs
+- Phase 13 Part B: two app instances behind Caddy, presence as the total of both, a takeover without a pause after a clean stop, a deploy that replaces one instance after the other, and tools/loadtest/two-instances.js; 544 backend, 123 frontend and 27 browser tests in total, with the charts
 
 ## Decisions
 
@@ -339,7 +343,7 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 - The rules look for words. They cannot see that a line swaps the roles of two players who both belong to the ball.
 - The order for a live line: database, then Redis, then on every instance first the ring and then the message. So a fan who connects at any moment gets the new line, either in the ball or as a message.
 - If Redis is down, only the fans of the same instance get the live line at once. The others get it with their next GET /balls.
-- "Somebody is watching" counts only the fans on the instance that bowled the ball. This matters for Phase 13.
+- "Somebody is watching" counts only the fans on the instance that bowled the ball. (Since Phase 13 Part B: the fans of both.)
 - The no-repeat memory of 20 balls is in the app. After a restart it is empty.
 - Live lines use temperature 0.8. With 0, as for the moderation, nearly every six had the same words. The first prompt gave dry reports ("Caught by Harlan Pike, Neel Barucha out."), which were worse than the bank line they replaced. The new one asks for a cry of joy and a full sentence.
 - A six off a no-ball must say both, "six" and "no-ball". A live line that forgets the no-ball is refused.
@@ -470,7 +474,7 @@ Screenshots of every tab at 360 and 1280 px are in docs/screenshots. On a wide s
 
 ## Phase 13 decisions
 
-Two tasks came in one prompt: "keep every ball stored", and Part A of Phase 13, the innings summary. Part B (two instances) is open.
+Two tasks came in one prompt: "keep every ball stored", and Part A of Phase 13, the innings summary. The charts and Part B (two instances) came later and have their own sections below.
 
 **Every ball stays stored**
 
@@ -529,6 +533,74 @@ At 34,600 balls a day, the database grows by 28 MB a day (10 GB a year) and the 
 | Playwright, phone and desktop | 25 of 25. None of them is about the new card. It was looked at by hand at 360 px, with no sideways scroll. |
 
 The new backend tests cover: all out, a won chase, a tie, innings of 10 balls and of 1 ball, the turning point, useless answers, invented numbers, wrong names, swapped numbers, no fans, no key, no budget, two instances at once, a crash before the summary was stored, an AI that hangs, and 200 random innings.
+
+## Match charts decisions
+
+- The runs and wickets of an over are the score after its last ball minus the score before its first ball. Nothing is counted again, so the charts cannot differ from the scorecard.
+- The endpoint reads balls only up to the last seq in the match row. So all innings in one answer belong to the same moment, and lastSeq says which one.
+- An over that is not finished is included, with the number of its legal balls. An innings that has not begun is left out.
+- One screen has one chart. A switch chooses between runs per over and total runs, and another one the innings.
+- The page asks again after an over, an all-out, a win, and the first ball of a new run. Not after every ball.
+- The target is a line across the chart, with its number as text.
+
+## Phase 13 Part B decisions
+
+**What was only in the memory of one instance, and what happened with it**
+
+| What | With two instances | Now |
+|---|---|---|
+| Number of fans | each showed only its own | each writes its number into Redis every 5 seconds, and the sum is shown |
+| "Somebody is watching", for live commentary and AI summaries | only the fans on the instance that bowled | the fans of both |
+| Innings summary | lost if the instance crashed right after the last ball of the innings | checked again after the first over of the next innings. The primary key still allows only one. |
+| Lease of the simulator | given back at the end of the shutdown, and both had their own timer | given back at once, and the last ball in the database says when the next one is due |
+| Fans of an instance that stops | stayed connected until the very end | sent away at once (close code 1001) |
+| Balls, chat, leaderboard, new commentary lines, summary message | already went through Redis to both | not changed |
+| AI budgets, limits for login, chat and questions, caches of moderation and ask | already in Redis | not changed |
+
+**Left as it is, for each instance alone**
+
+- The pause after AI failures: each instance has to notice them itself.
+- The memory of the last 20 commentary lines: after a takeover a line can come again sooner.
+- One prediction at a time, one password hash at a time: with two instances it is two at a time.
+- If Redis is down, each instance counts budgets and limits alone, so up to twice as much is possible, and it shows only its own fans. Balls still reach everybody through the database.
+- After a crash, the fans of the dead instance are counted for up to 12 seconds more.
+
+**Other decisions**
+
+- The simulator looks every 0.1 seconds if a ball is due. This is one small query on an index.
+- The lease stays at 5 seconds. A shorter one would make the pause after a crash shorter, but then a slow moment of the database could make the two instances take the lease from each other.
+- If the bowling instance crashes just after a ball, that ball is safe, but its over_result message, its live commentary line or its AI sentences can be lost. Points and leaderboard are stored together with the ball. The missing summary is made after the next over.
+- deploy.sh always starts app2 first and then replaces app1, also with --one. So all kinds of deploy have an instance that goes on.
+- Caddy: a new fan goes to the instance with fewer connections. After a deploy all fans are on one instance, because the other one was replaced last. New fans then fill up the empty one. Nobody is moved.
+- Each instance has 400 MB instead of 512, so that all limits together fit into the 2 GB.
+
+**Measured** on this laptop, with all containers on 2 CPUs and the limits of the server, and without HTTPS. The numbers are in DEPLOY.md, "Two app instances". In short: 2.5 to 2.6 seconds between balls after a clean stop, 5.1 after a crash, at most 2.9 in 3 deploys with two instances, and 3.4 in the switch to one.
+
+| Check | Result |
+|---|---|
+| 25 fans on each instance, connected directly | the same 17 balls in the same order for all 50 |
+| Chat sent through app1 | arrived once at all 50 fans on both |
+| Number of fans | 50 on both |
+| Who bowls | only one instance, and it changed with every stop, crash and deploy |
+| 7 innings, simulated through both instances in turn | exactly 1 summary each in the database, and exactly 1 message on each instance |
+| All 1524 balls after all stops, crashes and deploys | no seq is missing (the primary key forbids a repeated one) |
+| Rolling deploy with 200 fans, before the last fix | 2.8 s between balls, all 200 came back without a missing ball |
+
+Three things were found while measuring and fixed: after a crash Caddy tried the dead address for 3 seconds, now 1. The simulator bowled each ball up to 0.1 seconds late. And the first version of deploy.sh stopped the only instance when going from one to two.
+
+The load numbers were measured just before the fix of the 0.1 seconds. Some runs were thrown away: three times the laptop went to sleep, and the first delays were wrong because of Docker's clock. The final ones ran with the script inside Docker, so both sides had the same clock.
+
+**Tests**, on the final code:
+
+| Check | Result |
+|---|---|
+| Backend | 543 of 544. RateLimiterTest.theWindowSlides failed: Redis said 629 ms and the test allows 600. This is the known clock problem of Docker on this laptop (see "Phase 14 Part B decisions"), and it was not changed. |
+| Frontend | 123 of 123, 12 of them for the charts |
+| Playwright, phone and desktop, one instance | 27 of 27, 2 of them for the charts |
+
+In the full backend run a second test failed, a new one of this part (theOtherInstanceGoesOnAtTheSamePace). It asked for a ball every 0.05 seconds and expected at least 500 ms between two balls. Since the fix above, a ball may come up to 0.1 seconds before that. The test now asks every 0.1 seconds, like the app does, and expects at least 400 ms. After that this test class was run twice alone and passed, but the full run was not repeated.
+
+What the 14 new backend tests cover: the charts equal the scorecard, extras, all out in the middle of an over, a chase won early, no balls yet, unknown match. And two real app instances: same balls in the same order whoever bowls, chat and new commentary lines on the other one, fans of both added up, fans sent away at once when one stops, the same pace after a takeover, and a summary that was lost in a crash.
 
 ## Phase 14 Part A decisions
 
@@ -590,8 +662,11 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 ## Known issues
 
 - Phase 13: the check of AI sentences looks for facts, not for meaning or style. A sentence can be stiff, or say that the scoring got faster when it got slower.
-- Phase 13: if storing a summary fails, for example because the database is down for a moment, it is only tried again at the next start of the app, and only for the newest innings.
-- Phase 13: "somebody is watching" counts only the fans on the instance that bowled the last ball. This matters for Part B.
+- Phase 13: if storing a summary fails, for example because the database is down for a moment, it is tried again after the first over of the next innings and at the next start of the app.
+- Phase 13: two instances were tested only on this laptop. On the server, memory is the thing to watch: with 200 fans an instance came within 43 MB of its 400 MB.
+- Phase 13: the first ball of an instance that has just started can be up to 0.9 seconds late. So a deploy can have a pause of a bit more than 3 seconds (3.4 in one of 5 runs).
+- Phase 13: after a crash of the instance that bowls, the pause is about 5 seconds, which is over the 3 seconds of the brief.
+- Phase 13: PostgreSQL, Redis, Caddy and the server itself still exist only once.
 - Phase 13: the summaries are not saved on the device, so there is no card after opening the app offline.
 - Phase 14: voice was never tried with a real microphone (see OPEN). Firefox has no speech recognition, and there the page says so.
 - Phase 14: Hindi speech writes player names in Devanagari, and those are not found (see Phase 11). Questions about a player work better in English.
@@ -610,7 +685,7 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 - Phase 12: only Chrome was checked again. Safari and Firefox were not.
 - Phase 12: with a slow connection the first draw takes 2 to 2.5 seconds (Lighthouse's slow phone). The page needs the script first, and then two requests, one after the other.
 - Phase 6: one server. If it or its disk is lost, the site and the backups are gone. Copy a backup to another computer now and then.
-- Phase 6: a deploy stops demo for about 14 seconds, which breaks the rule of one ball every 3 seconds for that time. So do not deploy while somebody tests the site.
+- Phase 6: with the one instance that is live now, a deploy stops demo for about 14 seconds. Two instances should end that (Phase 13 Part B).
 - Phase 6: the address 52.66.78.63 changes if the server is stopped and started in the AWS console, unless it is an Elastic IP. A reboot is fine.
 
 - Phase 11: the LLM can misunderstand a question. Then the answer is true but belongs to another question. That is why every answer says what it covers.
@@ -654,16 +729,13 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 - Anyone who sends very many logins with different emails makes all other logins wait, because the limit counts per IP and email pair.
 - After a crash the app needs about a minute to start on 0.5 CPU, and no balls are bowled in that time.
 
-- Phase 13: presence counts only the fans on the same instance. With two instances the counts must be added up, for example in Redis.
-
-- Phase 13: if the instance holding the lease crashes, the lease must expire before another takes over. That gap is up to about 7.5 seconds (7.4 measured). A normal shutdown releases the lease, so the gap is then at most one tick.
-- While a single instance restarts, no balls are bowled. The match continues with the next seq once it is up.
+- With only one instance, no balls are bowled while it restarts. The match continues with the next seq once it is up.
 - From Windows, the load script measures a moving clock offset (316 ms at the start, 136 ms at the end of one run), because of Docker's clock on this laptop. The order checks are still right, but the delays are only reliable when the script also runs in Docker, or against the live server.
 - The load script corrects for the web server's clock. If the database ever runs on another machine with a different clock, the delays are off by that difference.
 - A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
 - On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
-- Phase 13: two app instances need the same JWT_SECRET, so it must be set in .env there.
+- Both app instances need the same JWT_SECRET. docker-compose.prod.yml gives both the one from .env.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
 - If ADMIN_EMAIL is changed, the old admin account stays an admin.
 - JAVA_HOME on this computer points to Java 21. Maven needs it set to the installed JDK 25.
@@ -671,10 +743,10 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 ## Next
 
-- Commit, push and deploy (DEPLOY.md). A deploy stops demo for about 14 seconds.
+- Commit, push, copy the files to the server and deploy (DEPLOY.md, "Deploy a new version").
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
-- Phase 13 Part B (two instances), when its prompt is pasted.
+- Phase 15 (contract tests), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
 

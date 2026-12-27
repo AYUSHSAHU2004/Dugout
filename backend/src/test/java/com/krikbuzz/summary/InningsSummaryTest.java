@@ -195,6 +195,17 @@ class InningsSummaryTest extends SandboxTest {
     }
 
     @Test
+    void aSummaryLostInACrashOfAnotherInstanceIsMadeAfterTheNextOver() throws Exception {
+        pandasAllOutFor26();
+        InningsSummary summary = waitForSummary(1);
+        jdbc.update("DELETE FROM innings_summaries WHERE match_id = ? AND run = ?", SANDBOX, state().run());
+
+        // This instance did not bowl the end of innings 1. It only sees the first over of innings 2.
+        bowl(runs(0), runs(0), runs(0), runs(0), runs(0), runs(0));
+        assertThat(waitForSummary(1)).isEqualTo(summary);
+    }
+
+    @Test
     void theEndpointIsPublicAndReturnsTheNewestLast() throws Exception {
         pandasAllOutFor26();
         InningsSummary first = waitForSummary(1);

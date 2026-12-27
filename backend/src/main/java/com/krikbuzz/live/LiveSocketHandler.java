@@ -36,6 +36,10 @@ public class LiveSocketHandler extends AbstractWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
+        if (feeds.isStopping()) {
+            session.close(CloseStatus.GOING_AWAY);
+            return;
+        }
         MultiValueMap<String, String> query =
                 UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams();
         MatchFeed feed = feeds.find(query.getFirst("matchId"));

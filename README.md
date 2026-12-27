@@ -41,6 +41,25 @@ npm run e2e
 
 The backend and frontend tests never call a real AI provider. The browser tests send nothing to one either, but if `.env` has a commentary key, the running app may write a live line while they watch the match.
 
+## Charts
+
+The Scorecard tab has a second view, **Charts**, with the runs of each over as bars (a W above the bar for each wicket) and the total of both innings as two lines, with the target in a chase. They are plain SVG without a chart library. The two lines differ in their style and have labels, so nobody needs to tell colours apart, and a table with the same numbers is there for screen readers.
+
+The numbers come from `GET /api/matches/{id}/overs`, for the current run. It only reads the score that is stored with every ball, so it always equals the scorecard, including extras and an over that is not finished. The page asks for it when the view is opened and after every over.
+
+## Two app instances
+
+On the server the app runs twice behind Caddy, and both instances share PostgreSQL and Redis.
+
+- **One of them bowls.** It holds a lease in the database, which it renews with every ball. When the next ball is due is read from the last ball in the database. So the other instance can go on at the same pace, with the next number.
+- **Every fan gets everything**, on whichever instance they are. Balls, chat, the leaderboard, new commentary lines and innings summaries all go through Redis to both.
+- **The number of fans is the total of both.** Each instance writes its own number into Redis every 5 seconds. A number that is not renewed is forgotten after 12 seconds.
+- **AI budgets and rate limits are counted in Redis**, so two instances do not get twice as much.
+
+Measured on a laptop, **not on the live server**: when the instance that bowls is stopped, the next ball comes after 2.5 to 2.6 seconds, as always. When it crashes, after 5.1 seconds. During a deploy the longest time between two balls was 2.9 seconds. No ball was missing or came twice. The tables, the limits and the way back to one instance are in [DEPLOY.md](DEPLOY.md#two-app-instances).
+
+[two-instances.js](tools/loadtest/two-instances.js) does these checks, and [TwoInstancesTest](backend/src/test/java/com/krikbuzz/live/TwoInstancesTest.java) runs two real instances in the normal tests.
+
 ## Install it, and use it offline
 
 Dugout is a PWA. On Android, Chrome shows a small "Install" button at the top of the page when it allows it. On an iPhone, open the page in Safari, tap Share and then "Add to Home Screen". Nothing pops up by itself.
