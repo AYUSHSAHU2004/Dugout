@@ -15,7 +15,7 @@ public record LlmSettings(
     private static final int DEFAULT_RPD = 90;
     // Wickets and sixes come so often that they would use up the whole day in 40 minutes.
     private static final int DEFAULT_COMMENTARY_RPH = 15;
-    // An innings ends about 12 times an hour. The others get the template sentences.
+    // An innings ends about 15 times an hour. The others get the template sentences.
     private static final int DEFAULT_SUMMARY_RPH = 4;
     private static final int DEFAULT_SUMMARY_RPD = 30;
 

@@ -30,7 +30,7 @@ public class DemoSimulator {
     private boolean stopped;
 
     public DemoSimulator(MatchService matchService, MatchStore store, SimLease lease,
-                         @Value("${SIM_INTERVAL_MS:2500}") long intervalMs) {
+                         @Value("${SIM_INTERVAL_MS:2000}") long intervalMs) {
         this.matchService = matchService;
         this.store = store;
         this.lease = lease;

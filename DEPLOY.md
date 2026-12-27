@@ -14,7 +14,7 @@ The live site runs on one server, an AWS EC2 instance (t3a.small) in Mumbai: Ubu
 | Live URL | https://dugout-cricket.duckdns.org |
 | Server | `ubuntu@52.66.78.63`, folder `~/dugout` |
 | Live since | 26 Dec 2026, 23:41 IST |
-| Longest time between two balls during a deploy | With one instance, as it runs until the next deploy: 14 seconds, measured on the server. With two: 2.5 to 2.9 seconds, measured **only on a laptop** (see "Two app instances"). |
+| Longest time between two balls during a deploy | With one instance, as it runs until the next deploy: 14 seconds, measured on the server. With two: 2.5 to 2.9 seconds, measured **only on a laptop** (see "Two app instances"). Both with a ball every 2.5 seconds. Now there is one every 2 seconds. |
 | Pause during a reboot of the server | 45 seconds. Everything starts again by itself. |
 
 GitHub Actions builds the image and stores it at `ghcr.io/ayushsahu2004/dugout`. The server never builds anything. It only pulls.
@@ -66,6 +66,14 @@ ssh -i $HOME\keys\dugout.pem ubuntu@52.66.78.63 "grep ^ADMIN_ dugout/.env"
 1. Push to `main` and wait until GitHub Actions is green.
 2. If docker-compose.prod.yml, the Caddyfile or a script changed, copy the files again (step 1 above).
 3. Run `deploy.sh` (step 4 above).
+
+**Once, for the ball every 2 seconds:** the default of `SIM_INTERVAL_MS` is now 2000, and it comes with the new image. But a line in `.env` wins over the default. `make-env.sh` does not write this line, so it is there only if somebody added it. Before the deploy, look on the server, in `~/dugout`:
+
+```
+grep SIM_INTERVAL_MS .env
+```
+
+If it prints `SIM_INTERVAL_MS=2500`, change it to 2000. If it prints nothing, there is nothing to do.
 
 `deploy.sh` stops before it changes anything if a secret is missing or if the domain does not point to the server. Then it pulls the image and replaces one app instance after the other:
 
@@ -161,7 +169,7 @@ This server type may use only about 20% of its CPUs all the time. More than that
 
 Both instances do the same work, and they share PostgreSQL and Redis. Caddy sends a new fan to the instance with fewer open connections and asks both for their health every 2 seconds.
 
-All numbers here are from 27 Dec, from a laptop with Docker limited to 2 CPUs and the memory limits of the server. **They were not measured on the live server.** 50 fans were connected through Caddy, without HTTPS, and came back by themselves like the UI does. The normal time between two balls is 2.5 seconds.
+All numbers here are from 27 Dec, from a laptop with Docker limited to 2 CPUs and the memory limits of the server. **They were not measured on the live server.** 50 fans were connected through Caddy, without HTTPS, and came back by themselves like the UI does. The normal time between two balls was 2.5 seconds then. It is 2 seconds now, and these runs were not repeated.
 
 | What happens | Longest time between two balls | Longest wait of any fan |
 |---|---|---|
@@ -200,7 +208,7 @@ It makes no accounts. But 50 fans more are shown while it runs.
 
 ## Disk
 
-Every ball stays in the database. Measured on a laptop with 500,000 balls, which is about 14 days of demo:
+Every ball stays in the database. Measured on a laptop with 500,000 balls, which is about 12 days of demo:
 
 | | Size |
 |---|---|
@@ -208,7 +216,7 @@ Every ball stays in the database. Measured on a laptop with 500,000 balls, which
 | One backup | 28 MB, made in 8 seconds. A backup of real balls only gave the same 60 bytes for a ball. |
 | Database and 3 backups | about 0.5 GB of the 20 GB disk |
 
-Demo bowls about 34,600 balls a day. So the database grows by about 28 MB a day, or 10 GB a year, and the 3 backups together by about 2 GB a year. The disk would be full after roughly a year. Look at it now and then:
+Demo bowls about 43,200 balls a day. So the database grows by about 35 MB a day, or 13 GB a year, and the 3 backups together by about 3 GB a year. The disk would be full after roughly 9 months. Look at it now and then:
 
 ```
 df -h /

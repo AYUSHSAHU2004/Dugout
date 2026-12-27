@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is committed. Turning off the compression of /ws is finished, but not committed.
+Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is committed. Turning off the compression of /ws is committed. The ball every 2 seconds is finished, but not committed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -84,7 +84,7 @@ Full wording is in CLAUDE.md.
 - Admin: one account seeded from env vars. Signup always creates a fan.
 - AI: any OpenAI-compatible provider, with separate settings for commentary, ask and moderation. The app runs without keys.
 - AI limits: a pre-generated AI commentary bank, plus live LLM calls within a budget (Phase 10).
-- SIM_INTERVAL_MS=2500. The brief requires at least one ball every 3 seconds, so demo never pauses between loops.
+- SIM_INTERVAL_MS=2000 (2500 until 27 Dec). The brief requires at least one ball every 3 seconds, so a ball can be up to 1 second late, and demo never pauses between loops.
 - Hosting: one server of our own on AWS EC2 in Mumbai (2 CPUs, 2 GB), with Docker Compose. It replaces the Render plan of 26 Dec.
 
 ## Closed questions
@@ -93,7 +93,7 @@ All items from the comparison with BRIEF.md are decided: predictable overs, simu
 
 ## Known trade-offs (accepted)
 
-- Replay: the brief asks for every ball after since. All balls are stored, but a replay has at most the newest 3000, so a client away for more than about 2 hours cannot get them all. oldestSeq shows it.
+- Replay: the brief asks for every ball after since. All balls are stored, but a replay has at most the newest 3000, so a client away for more than about 1 hour and 40 minutes cannot get them all. oldestSeq shows it.
 - Disk: because nothing is deleted, the 20 GB are full after roughly a year (DEPLOY.md, "Disk").
 - Loop gap: if a chase ends early, fans have under 3 seconds to predict innings 1 over 1 of the next run. Over 2 is still open.
 
@@ -358,7 +358,7 @@ Checked in Chrome at 360 px with two users and a guest: both see the same messag
 - The order for a live line: database, then Redis, then on every instance first the ring and then the message. So a fan who connects at any moment gets the new line, either in the ball or as a message.
 - If Redis is down, only the fans of the same instance get the live line at once. The others get it with their next GET /balls.
 - "Somebody is watching" counts only the fans on the instance that bowled the ball. (Since Phase 13 Part B: the fans of both.)
-- Why a bank and not a live line for every ball: demo bowls about 34,600 balls a day, and the free plan allows 100 calls a day for a model.
+- Why a bank and not a live line for every ball: demo bowls about 43,200 balls a day, and the free plan allows 100 calls a day for a model.
 - A test lets the AI hang for 30 seconds and bowls 100 balls. They take as long as before.
 - The no-repeat memory of 20 balls is in the app. After a restart it is empty.
 - Live lines use temperature 0.8. With 0, as for the moderation, nearly every six had the same words. The first prompt gave dry reports ("Caught by Harlan Pike, Neel Barucha out."), which were worse than the bank line they replaced. The new one asks for a cry of joy and a full sentence.
@@ -434,10 +434,10 @@ Checked in the browser at 320, 360 and 1280 px: an answer, a refusal, the 429 co
 
 The prompt said to ask nothing and to choose the simplest safe option. These are the choices:
 
-- Live commentary: 15 an hour is built as at most one call every 4 minutes. With a plain counter all 15 would be gone about 7 minutes into every hour (a wicket or a six comes about twice a minute), and a fan who comes later would see none until the hour is over. The price is that a visit of 10 minutes sees one to three live lines and not ten, because not every call gives a usable line.
+- Live commentary: 15 an hour is built as at most one call every 4 minutes. With a plain counter all 15 would be gone about 6 minutes into every hour (a wicket or a six comes about 2.5 times a minute), and a fan who comes later would see none until the hour is over. The price is that a visit of 10 minutes sees one to three live lines and not ten, because not every call gives a usable line.
 - The limit has an env variable, LLM_COMMENTARY_RPH. If it is missing it is 15, so the .env on the server needs no change. A retry after a 5xx needs a turn of its own, so it does not happen for commentary any more. The bank line stays.
 - "Screen readers hear only wickets, boundaries and over ends" is about the match. They also still hear what the fan's own tap did (a pick, a question, an error), what the fan's pick brought at the end of the over, and that the connection was lost or is back. New chat messages are no longer read out by themselves. The chat is therefore a plain list and not a "log". That also repaired a mistake from Phase 9: a list with the role "log" is no list any more, so its messages had no meaning for a screen reader.
-- The feed itself is not a live region. A ball comes every 2.5 seconds, and reading a row takes longer than that.
+- The feed itself is not a live region. A ball comes every 2 seconds, and reading a row takes longer than that.
 - After a reconnect only the last wicket, boundary or over end is read out, not all that were missed.
 - A highlight is a band of 1.3 seconds over the names of the players. It never covers the score. With reduced motion it is not shown.
 - On a phone, the balls of this over stay in one row: the newest 6, or 7 from 360 px on. Before, a long over made the scoreboard higher and pushed the feed down.
@@ -516,7 +516,7 @@ Measured with 500,556 balls (5,000 real ones from the generator, copied with new
 | Database | 388 MB, 813 bytes for a ball with its indexes |
 | Backup | 28 MB in 8 seconds |
 
-At 34,600 balls a day, the database grows by 28 MB a day (10 GB a year) and the 3 backups together by about 6 MB a day (2 GB a year). The free space on the server itself was not checked, because SSH from this network timed out.
+At 43,200 balls a day, the database grows by 35 MB a day (13 GB a year) and the 3 backups together by about 8 MB a day (3 GB a year). The free space on the server itself was not checked, because SSH from this network timed out.
 
 **Innings summary**
 
@@ -683,7 +683,7 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 - "Away" means that the page is closed, hidden, or without a connection. So balls that arrive while the tab is hidden count as missed too, although the connection was fine.
 - The last ball on the screen is saved in localStorage with every ball, only while the page is visible. The match saved in IndexedDB could not be used for this, because it is also saved while the tab is hidden.
-- When the app is opened again, the first request asks for all balls after that last one, and not only for the newest 60. After 2 hours away that is one answer with up to 3000 balls. It is the same GET /balls as before.
+- When the app is opened again, the first request asks for all balls after that last one, and not only for the newest 60. After 1 hour and 40 minutes away that is one answer with up to 3000 balls. It is the same GET /balls as before.
 - The page now keeps up to 3000 balls in memory and not 600, because all missed ones are needed for the sum. The feed still draws at most 300 rows.
 - The card is about a gap, not about the reset message: if the balls on the page do not follow directly after the last one seen, some are missing, and the card shows only the current score.
 - The scores are called "When you left" and "When you came back" and not "then" and "now", because the match goes on while the card is open.
@@ -716,6 +716,27 @@ The tests found one mistake: a screen reader would have read the button as "Spea
 
 In run 1 the late ball was already late in the database: it was committed 3292 ms after the one before. So it was bowled late and not sent late. Why it was bowled late is not known. It was in the first minute after the start of the app.
 
+## A ball every 2 seconds
+
+- The default of SIM_INTERVAL_MS was 2500 until 27 Dec. In one load test a ball came after 3297 ms, more than the 3 seconds of the brief. With 2000 a ball can be 1 second late and is still in time.
+- docker-compose.prod.yml needs no change. It takes SIM_INTERVAL_MS from .env, if it is there, and otherwise the app uses its default.
+- The AI limits stay. They count calls per minute, hour and day, and not balls. But an innings now ends about 15 times an hour and not 12, so a smaller part of the summaries is written by the AI. It is the same with live commentary.
+- The time to predict an over is about 12 seconds and not 15. No text in the UI names a time.
+- 3000 balls are now about 1 hour and 40 minutes, and the database grows by about 35 MB a day and not 28.
+- The lease still lasts 5 seconds. So after a crash of the instance that bowls, the next ball comes after about 5 seconds, as before.
+- The tables in DEPLOY.md, "Two app instances", were measured with 2500 and not repeated.
+
+**Measured** on this laptop: the app started again, 50 clients connected at once, then the largest gap between two balls in the first 2 minutes. Without AI keys, so without calls for commentary and summaries.
+
+| Start | Clock | Largest gap | Balls missing or twice |
+|---|---|---|---|
+| 1 | Docker | 2024 ms | 0 |
+| 2 | Docker | 2145 ms | 0 |
+| 3 | Docker | 2029 ms | 0 |
+| 4 | Windows | 2188 ms | 0 |
+
+The fourth start is a check of the first three. The clock of Docker runs slow on this laptop and jumps forward about 1.9 seconds every 30 seconds, so gaps look shorter there than they are. The late ball of before did not come again, and its cause was not found.
+
 ## Time machine decisions
 
 - There is no second scoring. Ball.delivery() turns a stored ball back into what ScoreEngine needs, and the engine starts the run again from its first ball.
@@ -739,6 +760,7 @@ In run 1 the late ball was already late in the database: it was committed 3292 m
 
 ## Known issues
 
+- Once, a ball was bowled 3297 ms after the one before, in the first minute after a start (see "WebSocket compression"). The cause is not known. With a ball every 2 seconds there is more room for it.
 - /ws is not compressed, so a page that was open and reconnects after a long time gets more bytes: see "WebSocket compression".
 - Time machine: on a phone, whoever goes to another tab comes back to the live scorecard.
 - Time machine: if the match ends before a scorecard is loaded, that scorecard cannot be loaded any more. The page says so.
@@ -762,7 +784,7 @@ In run 1 the late ball was already late in the database: it was committed 3292 m
 - Phase 14: chat, picks and leaderboard are not saved, so they are empty offline.
 - Phase 14: with a very slow network the saved match appears after 3 to 6 seconds, because the page and the match each wait up to 3 seconds.
 - Phase 14: if the server's database is replaced and has already passed the saved seq, old saved balls stay in the feed above the new ones. That cannot happen on the live server as long as its database stays.
-- Phase 14: fans who are away for 2 hours or less get all missed balls over the WebSocket, up to 3000, but and since the "Catch me up" card the page keeps them all (before, only the newest 600).
+- Phase 14: fans who are away for 1 hour and 40 minutes or less get all missed balls over the WebSocket, up to 3000, but and since the "Catch me up" card the page keeps them all (before, only the newest 600).
 - Phase 12: a new ball at the top pushes the feed down, as it should. Lighthouse counts that as layout shift if a ball arrives while it measures (0 to 0.12 between runs).
 - Phase 12: the keyboard was only imitated, by making the window lower. An iPhone keyboard covers the page without making it lower, and that could not be tried here.
 - Phase 12: with 15 live lines an hour, the 90 of a day last for 6 hours of watching. If somebody leaves the page open for longer, only the bank is left until older calls are more than a day old.
@@ -817,7 +839,7 @@ In run 1 the late ball was already late in the database: it was committed 3292 m
 - From Windows, the load script measures a moving clock offset (316 ms at the start, 136 ms at the end of one run), because of Docker's clock on this laptop. The order checks are still right, but the delays are only reliable when the script also runs in Docker, or against the live server.
 - The load script corrects for the web server's clock. If the database ever runs on another machine with a different clock, the delays are off by that difference.
 - A plain GET /ws without a WebSocket upgrade answers 400 with plain text, not with the JSON error shape.
-- On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near 2.5 seconds. Phase 6: measure the gaps on the live server, where this should not happen.
+- On this laptop, Docker has a clock that runs slow and jumps forward about half a second every 30 seconds. Stored ball times then show some gaps of up to 3.2 seconds, although the real gaps stay near the interval. Phase 6: measure the gaps on the live server, where this should not happen.
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Both app instances need the same JWT_SECRET. docker-compose.prod.yml gives both the one from .env.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
@@ -827,7 +849,7 @@ In run 1 the late ball was already late in the database: it was committed 3292 m
 
 ## Next
 
-- Commit, push, copy the files to the server and deploy (DEPLOY.md, "Deploy a new version").
+- Commit, push, copy the files to the server and deploy (DEPLOY.md, "Deploy a new version"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
 - Phase 15 (contract tests), when its prompt is pasted.
@@ -886,18 +908,18 @@ In run 1 the late ball was already late in the database: it was committed 3292 m
 
 ## EXPLAIN: Phase 4
 
-**What was built.** The demo match runs by itself, one ball every 2.5 seconds, forever. Every ball is stored in PostgreSQL. Fans can read matches, scorecards and balls over REST, and the admin can add balls.
+**What was built.** The demo match runs by itself, one ball every 2 seconds, forever. Every ball is stored in PostgreSQL. Fans can read matches, scorecards and balls over REST, and the admin can add balls.
 
 **How the data flows.**
 
-1. Every 2.5 seconds DemoSimulator.tick runs. It first asks SimLease whether this instance may simulate. If not, it does nothing.
+1. DemoSimulator.tick looks every 0.1 seconds, and every 2 seconds a ball is due. Then it asks SimLease whether this instance may simulate. If not, it does nothing.
 2. MatchService.advanceBall opens one transaction. It reads the match row with SELECT ... FOR UPDATE, which locks it. If the match is complete, it starts the next run with the teams swapped.
 3. DeliveryGenerator invents a ball. ScoreEngine.apply works out the new score.
 4. The ball is stored with seq = last_seq + 1, and the match row gets the new state and last_seq. Then the transaction commits, so either both are saved or neither.
 5. Only after the commit is BallCommitted published. Phase 5 will listen to it.
 6. GET /api/matches/{id}/balls?since=N reads the balls after N in seq order.
 
-**Why a lease and not just @Scheduled on every instance.** @Scheduled knows nothing about other instances. With two instances, both would bowl every 2.5 seconds, so the match would run at double speed. The row lock would still keep seq correct, but the pace would be wrong. With the lease, all instances tick, but only the holder bowls. If the holder dies, it stops renewing, the lease expires after 5 seconds, and another instance takes over without anyone doing anything. A fixed setting such as "instance 1 simulates" would stop the match when instance 1 dies.
+**Why a lease and not just @Scheduled on every instance.** @Scheduled knows nothing about other instances. With two instances, both would bowl every 2 seconds, so the match would run at double speed. The row lock would still keep seq correct, but the pace would be wrong. With the lease, all instances tick, but only the holder bowls. If the holder dies, it stops renewing, the lease expires after 5 seconds, and another instance takes over without anyone doing anything. A fixed setting such as "instance 1 simulates" would stop the match when instance 1 dies.
 
 ## EXPLAIN: Phase 5
 

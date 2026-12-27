@@ -119,8 +119,8 @@ Never resend a "ball" message. A live ball already has its bank line. Later repl
 ### Replay size
 
 - Every ball stays in the database. Never delete one.
-- The memory ring, GET /balls and /ws replay at most the newest 3000 balls of a match (about 2 hours of "demo"). The number is the constant MatchStore.REPLAY_SIZE.
-- Known trade-off: a client whose since is older than oldestSeq does not get the balls in between, although they are stored. The database grows by about 28 MB a day.
+- The memory ring, GET /balls and /ws replay at most the newest 3000 balls of a match (about 1 hour and 40 minutes of "demo"). The number is the constant MatchStore.REPLAY_SIZE.
+- Known trade-off: a client whose since is older than oldestSeq does not get the balls in between, although they are stored. The database grows by about 35 MB a day.
 
 ### Predictions
 

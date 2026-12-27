@@ -67,7 +67,7 @@ On the server the app runs twice behind Caddy, and both instances share PostgreS
 - **The number of fans is the total of both.** Each instance writes its own number into Redis every 5 seconds. A number that is not renewed is forgotten after 12 seconds.
 - **AI budgets and rate limits are counted in Redis**, so two instances do not get twice as much.
 
-Measured on a laptop, **not on the live server**: when the instance that bowls is stopped, the next ball comes after 2.5 to 2.6 seconds, as always. When it crashes, after 5.1 seconds. During a deploy the longest time between two balls was 2.9 seconds. No ball was missing or came twice. The tables, the limits and the way back to one instance are in [DEPLOY.md](DEPLOY.md#two-app-instances).
+Measured on a laptop, **not on the live server**: when the instance that bowls is stopped, the next ball comes after 2.5 to 2.6 seconds, as always. When it crashes, after 5.1 seconds. During a deploy the longest time between two balls was 2.9 seconds. That was with a ball every 2.5 seconds. Now there is one every 2 seconds, and these tests were not repeated. No ball was missing or came twice. The tables, the limits and the way back to one instance are in [DEPLOY.md](DEPLOY.md#two-app-instances).
 
 [two-instances.js](tools/loadtest/two-instances.js) does these checks, and [TwoInstancesTest](backend/src/test/java/com/krikbuzz/live/TwoInstancesTest.java) runs two real instances in the normal tests.
 
@@ -79,7 +79,7 @@ Dugout is a PWA. On Android, Chrome shows a small "Install" button at the top of
 
 - The [service worker](frontend/sw.js) keeps only the files of the UI. It never touches `/api` or `/ws`.
 - The match is saved in IndexedDB after every over and every wicket, when the connection breaks, and when the page is hidden.
-- If the fan was away for more than about 2 hours, more balls were missed than the server sends again (see "Every ball is stored"). The feed then starts again with the newest ones and says so.
+- If the fan was away for more than about 1 hour and 40 minutes, more balls were missed than the server sends again (see "Every ball is stored"). The feed then starts again with the newest ones and says so.
 - After a deploy, an open page shows "New version available" with a "Refresh" button, within 5 minutes or as soon as the fan comes back to the app. A normal reload also brings the new version.
 - If a browser has no service workers or no IndexedDB, everything else works as usual.
 
@@ -91,8 +91,8 @@ A fan who missed 6 or more balls sees a card above the feed: how many balls, the
 
 - The browser adds it up from the missed balls, which it gets anyway. There is no extra endpoint and no AI. The last ball that was on the screen is remembered in localStorage.
 - If a new innings or a new match has started, the card says so and lists each innings alone. After a long time it shows only the innings the fan left and the one now.
-- Opening the app again after 2 hours loads up to 3000 balls. That is 1.5 MB of JSON, and about 160 KB as it is sent, because Caddy compresses it (measured on the live server).
-- After more than 3000 missed balls (about 2 hours) the server does not send them all. The card then says "You were away a long time. Here's the match now", with the current score only.
+- Opening the app again after 1 hour and 40 minutes loads up to 3000 balls. That is 1.5 MB of JSON, and about 160 KB as it is sent, because Caddy compresses it (measured on the live server).
+- After more than 3000 missed balls (about 1 hour and 40 minutes) the server does not send them all. The card then says "You were away a long time. Here's the match now", with the current score only.
 - "Show missed balls" goes to the first missed ball. The feed draws at most 300 rows, so after a longer time it goes to the oldest row.
 - The card closes after 30 seconds, but not while the mouse or the focus is on it, or while the fan has scrolled down. Screen readers hear it once.
 
@@ -100,9 +100,9 @@ A fan who missed 6 or more balls sees a card above the feed: how many balls, the
 
 Every delivery of every run stays in PostgreSQL, with its sequence number. Nothing is deleted.
 
-**A replay has at most the newest 3000 balls**, about 2 hours of the demo match. That is the same for `GET /api/matches/{id}/balls` and for `/ws`. The REST answer has `oldestSeq`, the first ball that a replay can contain. If `since` is lower than `oldestSeq - 1`, some balls are missing in the answer. The WebSocket sends a `reset` message in that case.
+**A replay has at most the newest 3000 balls**, about 1 hour and 40 minutes of the demo match. That is the same for `GET /api/matches/{id}/balls` and for `/ws`. The REST answer has `oldestSeq`, the first ball that a replay can contain. If `since` is lower than `oldestSeq - 1`, some balls are missing in the answer. The WebSocket sends a `reset` message in that case.
 
-**Why this limit?** All fans who reconnect are served from memory, and 3000 balls are the part that is kept there. Without a limit, one request with `since=0` would have to send all balls ever bowled, about 250 MB after two weeks. A fan who was away for more than 2 hours wants the current match and not 24 old ones. The price is that such a client cannot get the older balls through the API, although they are in the database.
+**Why this limit?** All fans who reconnect are served from memory, and 3000 balls are the part that is kept there. Without a limit, one request with `since=0` would have to send all balls ever bowled, about 300 MB after two weeks. A fan who was away for longer wants the current match and not 12 old ones. The price is that such a client cannot get the older balls through the API, although they are in the database.
 
 Measured with 500,000 stored balls: every query on balls uses an index, and the app loads only the newest 3000 when it starts. The database grows by about 10 GB a year, so the 20 GB disk is enough for roughly a year ([DEPLOY.md](DEPLOY.md#disk)).
 
@@ -152,7 +152,7 @@ When an innings ends, a card with exactly 3 highlights appears in the feed. `GET
 2. **Java picks the 3 highlights** and writes a sentence for each. These sentences are true as they are.
 3. **The AI may only say them more nicely.** Its sentence is used only if it contains every fact exactly ("45 runs", "30 balls") and, once those are crossed out, no other number, number word or name is left ([SentenceCheck](backend/src/main/java/com/krikbuzz/summary/SentenceCheck.java)). So "30 runs from 45 balls" is refused too. Each sentence is checked alone, and a refused one is replaced by ours.
 
-The AI is asked only while somebody is watching, and at most 4 times an hour and 30 times a day. An innings ends about 12 times an hour, so **most summaries are our own sentences**. In the JSON, `source` says `ai` or `template` for each of them. All this happens after the last ball was stored, on a thread of its own, so no ball waits for it.
+The AI is asked only while somebody is watching, and at most 4 times an hour and 30 times a day. An innings ends about 15 times an hour, so **most summaries are our own sentences**. In the JSON, `source` says `ai` or `template` for each of them. All this happens after the last ball was stored, on a thread of its own, so no ball waits for it.
 
 **What can still go wrong.** The check looks for facts, not for style or meaning. A sentence can be stiff, or praise more than the numbers deserve.
 

@@ -7,7 +7,7 @@ export function isHighlight(ball: Ball): boolean {
 }
 
 /**
- * What a screen reader says about a ball. Empty for most of them, because a sentence every 2.5 seconds
+ * What a screen reader says about a ball. Empty for most of them, because a sentence every 2 seconds
  * would drown everything else on the page.
  */
 export function newsOf(ball: Ball): string {
