@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 13 is finished: Part A (innings summary), "every ball stays stored", the match charts, and Part B (two app instances). All of it is tested on this laptop, but not committed and **not deployed yet**. Phase 14 is done and committed. The "Catch me up" card is committed. The time machine is committed. Turning off the compression of /ws is committed. The ball every 2 seconds is finished, but not committed.
+Status: everything up to the ball every 2 seconds is committed and pushed, and its image is built. The evaluator admin and the check before the deploy are finished, but not committed. **Nothing of 27 Dec after the installable app is deployed yet**: the live version is `e0542a4`.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -20,6 +20,7 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] The free space on the server: `df -h /`. It could not be checked from here.
 - [ ] The first deploy with two instances: afterwards `docker stats` and `free -m` (DEPLOY.md, "Two app instances", says when to go back to one). To measure the pause, let `two-instances.js` run on your computer during the deploy. Nothing about two instances was measured on the server yet.
 - [ ] The charts on a real phone
+- [ ] After the deploy: log in as the evaluator admin and bowl one ball in sandbox
 - [ ] The "Catch me up" card on a real phone: lock it for 20 seconds, and close the app and open it again after a minute
 
 ## Phases
@@ -758,6 +759,33 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | Frontend | 149 of 149, 11 of them new, one file at a time (npx vitest run --no-file-parallelism). The normal run failed three times, with 1, 9 and 6 tests. In the last two these were the 5-second limit, or tests that came right after such a one. The laptop was short of memory and busy with other programs. |
 | Playwright, phone and desktop | 31 of 31, 2 of them new: the keyboard, the table against the server, the longer slider, and width, tap targets and axe from 320 px on |
 
+## Evaluator admin and check before the deploy
+
+**Evaluator admin**
+
+- EVALUATOR_ADMIN_EMAIL and EVALUATOR_ADMIN_PASSWORD are optional. AdminSeeder makes the second account with the same single INSERT ... ON CONFLICT as the first, so two instances that start together make one account.
+- If the email is the one of the real admin, no evaluator is made. Otherwise the evaluator's password would replace the real one.
+- An admin can do one thing more than a fan: simulate. A test lists every endpoint that changes something, so a new one cannot be added without being noticed.
+- Simulate: 30 calls a minute for each admin, counted in Redis for both instances. A call with a wrong count does not use one up. While Redis is down, each instance allows 15.
+
+**The check**, on this laptop: docker-compose.prod.yml with its memory limits, all containers on 2 CPUs, HTTPS through Caddy, and clients in containers of their own. The start was the live version e0542a4 with 3500 balls, accounts, points and chat. The load numbers are in DEPLOY.md, "Two app instances".
+
+| Check | Result |
+|---|---|
+| Upgrade from the live version with deploy.sh | seq went on from 3529 to 3567 without a hole. Accounts, points, chat and old balls are the same. No migration was needed. |
+| Contract and M1 to M6 from outside | 90 of 90 |
+| Installed app of the live version, once open and once closed during the deploy | gets the new version, stays logged in, no ball missing, works offline |
+| Back to the live version, and forward again | works, with the steps in DEPLOY.md, "Go back" |
+| AI at Groq | chat, ask, live commentary and summary worked. The first chat message had a timeout after 1.5 s, and the local fallback judged it. |
+| Backend | 569 of 569, 6 of them new |
+| Frontend | 149 of 149, one file at a time, and the type check |
+| Playwright, phone and desktop, through Caddy with two instances | 31 of 31 |
+
+**Found**
+
+- The live version deletes all but the newest 3000 demo balls at every start, so going back to it would lose balls. Its setting DEMO_BALLS_RETAINED is no way out: with 46,000 balls, 5 requests with since=0 used up its memory. That is why DEPLOY.md copies the balls into a table first.
+- Nothing in the app had to be fixed.
+
 ## Known issues
 
 - Once, a ball was bowled 3297 ms after the one before, in the first minute after a start (see "WebSocket compression"). The cause is not known. With a ball every 2 seconds there is more room for it.
@@ -843,13 +871,14 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 - If Redis is down, login fails with a 500 after about 2 seconds. Signup and existing tokens still work.
 - Both app instances need the same JWT_SECRET. docker-compose.prod.yml gives both the one from .env.
 - A token stays valid until it expires. There is no logout on the server, and changing the admin password does not end old admin tokens.
-- If ADMIN_EMAIL is changed, the old admin account stays an admin.
+- If ADMIN_EMAIL or EVALUATOR_ADMIN_EMAIL is changed or removed, the old account stays an admin. DEPLOY.md, "Evaluator admin", has the command to end it.
+- When many accounts are made at once, password hashing takes all the CPU of the server. With 90 in 15 seconds, some requests took 2.4 s and a ball came 0.7 s late.
 - JAVA_HOME on this computer points to Java 21. Maven needs it set to the installed JDK 25.
 - The first Docker build after a pom.xml change takes several minutes because it downloads all Maven dependencies.
 
 ## Next
 
-- Commit, push, copy the files to the server and deploy (DEPLOY.md, "Deploy a new version"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
+- Commit, push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).
 - Phase 15 (contract tests), when its prompt is pasted.

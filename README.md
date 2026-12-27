@@ -67,7 +67,7 @@ On the server the app runs twice behind Caddy, and both instances share PostgreS
 - **The number of fans is the total of both.** Each instance writes its own number into Redis every 5 seconds. A number that is not renewed is forgotten after 12 seconds.
 - **AI budgets and rate limits are counted in Redis**, so two instances do not get twice as much.
 
-Measured on a laptop, **not on the live server**: when the instance that bowls is stopped, the next ball comes after 2.5 to 2.6 seconds, as always. When it crashes, after 5.1 seconds. During a deploy the longest time between two balls was 2.9 seconds. That was with a ball every 2.5 seconds. Now there is one every 2 seconds, and these tests were not repeated. No ball was missing or came twice. The tables, the limits and the way back to one instance are in [DEPLOY.md](DEPLOY.md#two-app-instances).
+Measured on a laptop, **not on the live server**: when the instance that bowls is stopped, the next ball comes after 2.5 to 2.6 seconds, as always. When it crashes, after 5.1 seconds. During a deploy the longest time between two balls was 2.9 seconds. That was with a ball every 2.5 seconds. Now there is one every 2 seconds. Only the deploy was measured again with that: 2.1 seconds. No ball was missing or came twice. The tables, the limits and the way back to one instance are in [DEPLOY.md](DEPLOY.md#two-app-instances).
 
 [two-instances.js](tools/loadtest/two-instances.js) does these checks, and [TwoInstancesTest](backend/src/test/java/com/krikbuzz/live/TwoInstancesTest.java) runs two real instances in the normal tests.
 
