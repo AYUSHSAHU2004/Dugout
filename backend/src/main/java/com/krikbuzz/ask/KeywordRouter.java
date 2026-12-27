@@ -17,10 +17,10 @@ import org.springframework.stereotype.Component;
 @Component
 class KeywordRouter {
 
-    /** What a word means. Words with the same meaning, in English or Hinglish, share one. */
+    /** What a word means. Words with the same meaning, in English or Hinglish, share one. For Devanagari see Hindi. */
     private enum Key {
         NOTHING, WHO, HOW_MANY, MOST, LAST, SCORE, RUNS, RATE, REQUIRED, TARGET, WICKETS, FALL, OUT,
-        BATTER, BOWLER, SIXES, FOURS, EXTRAS, OVER, BALLS, PARTNERSHIP, WIN
+        BATTER, BOWLER, SIXES, FOURS, EXTRAS, OVER, BALLS, PARTNERSHIP, WIN, TO_WIN
     }
 
     private static final Pattern INNINGS_NUMBER = Pattern.compile(
@@ -30,6 +30,8 @@ class KeywordRouter {
     private static final Pattern LAST_SIX_BALLS = Pattern.compile("\\b(last|pichli|pichle|aakhri|akhri) (?:6|six) (balls?|gend)\\b");
     // Alone, "match" and "last" mean something else than together.
     private static final Pattern OTHER_MATCH = Pattern.compile("\\b(last|previous|pichla|pichle|akhri|aakhri) (match|game)\\b");
+    // "and" must stay unknown, but "aur kitne run chahiye" means "how many MORE runs are needed".
+    private static final Pattern MORE_NEEDED = Pattern.compile("\\baur (?=(?:kitne )?(?:runs? )?chahiye\\b)");
 
     private static final Map<String, Key> WORDS = new HashMap<>();
     private static final Map<Set<Key>, Intent> INTENTS = new HashMap<>();
@@ -40,7 +42,7 @@ class KeywordRouter {
                 + "match game has have had been got get hit taken took take scored made fallen happened total please "
                 + "tell show me how "
                 + "hai hain h tha the thi ka ki ke ko kya mein me mai ab abhi tak ne is iss batao bata do bhai "
-                + "banaye banae banaya bane bana lage maare mare maara lagaye liye liya hua hui hue raha rahe rahi kar konsa kaunsa");
+                + "banaye banae banaya bane bana lage maare mare maara lagaye liye liya hua hui hue raha rahe rahi kar ho gaye gaya gayi chal mujhe konsa kaunsa");
         words(Key.WHO, "who kaun kon kisne kiska kis");
         words(Key.HOW_MANY, "howmany kitne kitna kitni");
         words(Key.MOST, "most top best highest maximum max leading sabse zyada jyada");
@@ -62,6 +64,8 @@ class KeywordRouter {
         words(Key.BALLS, "ball balls gend");
         words(Key.PARTNERSHIP, "partnership saajhedari sajhedari");
         words(Key.WIN, "won winner result jeeta jeeti jita");
+        // Not the same as WIN: "kaun jeet raha hai" asks who is ahead, and there is no answer to that.
+        words(Key.TO_WIN, "jeetne jeet");
 
         fact(Intent.SCORE, Key.SCORE);
         fact(Intent.SCORE, Key.RUNS);
@@ -88,6 +92,8 @@ class KeywordRouter {
         fact(Intent.REQUIRED_RATE, Key.REQUIRED, Key.RATE);
         fact(Intent.REQUIRED_RATE, Key.REQUIRED, Key.RUNS, Key.RATE);
         fact(Intent.REQUIRED_RATE, Key.HOW_MANY, Key.REQUIRED, Key.RUNS);
+        fact(Intent.REQUIRED_RATE, Key.TO_WIN, Key.REQUIRED, Key.RUNS);
+        fact(Intent.REQUIRED_RATE, Key.TO_WIN, Key.HOW_MANY, Key.REQUIRED, Key.RUNS);
         fact(Intent.TARGET, Key.TARGET);
         fact(Intent.TARGET, Key.HOW_MANY, Key.TARGET);
         fact(Intent.OVER_RUNS, Key.OVER);
@@ -134,11 +140,12 @@ class KeywordRouter {
 
     /** Empty means: not sure, ask the LLM. */
     Optional<Query> route(List<String> words) {
-        String text = String.join(" ", words);
+        String text = String.join(" ", Hindi.toHinglish(words));
         if (OTHER_MATCH.matcher(text).find()) {
             return Optional.empty();
         }
         text = text.replaceAll("\\bhow (many|much)\\b", "howmany");
+        text = MORE_NEEDED.matcher(text).replaceAll("");
         text = LAST_SIX_BALLS.matcher(text).replaceAll("$1 $2");
 
         Integer over = null;

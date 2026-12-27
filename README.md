@@ -57,17 +57,27 @@ The app must have been opened once with a network before it works offline.
 
 ## Ask the match
 
-A fan types a question in English or Hinglish and gets an answer from the stored balls.
+A fan types or speaks a question in English, Hindi or Hinglish and gets an answer from the stored balls.
 
 **The AI never writes an answer, and never sees the score.** It only works out what the question means, by filling in a small form: `{"intent","player","team","innings","over"}`. The intent must be one of [20 fixed ones](backend/src/main/java/com/krikbuzz/ask/Intent.java). Our Java code then reads the match from the database and writes the sentence, so every number in an answer comes from the stored data.
 
-1. The usual questions, such as "Who is the top scorer?" or "kitne wicket gire", are understood by a [keyword router](backend/src/main/java/com/krikbuzz/ask/KeywordRouter.java) without any AI. It answers only if it knows every word of the question.
+1. The usual questions, such as "Who is the top scorer?", "kitne wicket gire" or "रन रेट क्या है", are understood by a [keyword router](backend/src/main/java/com/krikbuzz/ask/KeywordRouter.java) without any AI. It answers only if it knows every word of the question.
 2. Everything else goes to the model, with 4 seconds and at most 90 calls a day. Its form is checked field by field. A name counts only if the fan wrote it, and a form with anything extra is thrown away.
 3. If the AI is down, slow or over its budget, step 1 still works. Other questions get "I couldn't understand that right now".
 
 Predictions, betting, career records, other matches and chat are refused. A player who is not in this match is not guessed, and a name that fits two players leads to a question back.
 
 **What can still go wrong.** The model can misunderstand a question. Then the fan gets a true answer to another question, never a made-up one. Every answer therefore says what it is about, for example "in innings 1" and "As of 12.4 overs, innings 2".
+
+### Voice
+
+In the Ask tab, tap **Speak**, choose English or हिन्दी, and ask. The text appears while you speak. You can change it, and it is sent only when you tap **Ask**. Typing always works.
+
+- The browser turns the speech into text, and it may send the audio to its own speech service. Our server never gets any audio.
+- It needs a browser with speech recognition, for example Chrome or Safari. Firefox has none, and the page says so. There are also clear messages for a blocked microphone, silence, and no network.
+- **Read answers aloud** is off at first. When it is on, there is a "Stop reading" button. Answers are always in English, also for a Hindi question.
+- Hindi questions are turned [word by word](backend/src/main/java/com/krikbuzz/ask/Hindi.java) into the Hinglish that the keyword router knows, without any AI. Player names in Hindi letters are not found.
+- The tests use a fake speech API. They show that every state works, not how well a browser understands speech.
 
 ## AI commentary
 

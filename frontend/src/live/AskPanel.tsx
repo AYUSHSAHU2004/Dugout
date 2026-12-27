@@ -1,8 +1,12 @@
-import type { FormEvent } from 'react'
+import { useEffect, useRef, type FormEvent } from 'react'
 import ErrorBox from '../ErrorBox'
 import type { AskAnswer } from '../types'
+import VoiceInput from './VoiceInput'
 import type { Ask, Asked } from './useAsk'
 import { MAX_LENGTH } from './useChat'
+import { useListening } from './useListening'
+import { useReadAloud } from './useReadAloud'
+import { useSavedChoice } from './useSavedChoice'
 
 // The server understands all of these without an AI model, so they always work.
 const SUGGESTIONS = [
@@ -15,13 +19,78 @@ const SUGGESTIONS = [
 
 export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean }) {
   const newest = ask.asked[0]
+  const listening = useListening(ask.edit)
+  const voice = useReadAloud()
+  const [readAloud, setReadAloud] = useSavedChoice('dugout.read-aloud', ['off', 'on'], 'off')
+  const lastAnswer = useRef(newest?.answer) // The answers from before are not read again.
+
+  useEffect(() => {
+    if (!newest?.answer || newest.answer === lastAnswer.current) return
+    lastAnswer.current = newest.answer
+    if (readAloud === 'on') voice.speak(newest.answer.answer)
+  }, [newest])
+
+  /** Every way to ask goes through here. What is still being said or heard belongs to the question before. */
+  function beforeAsking() {
+    listening.cancel()
+    voice.stop()
+    if (readAloud === 'on') voice.prepare()
+  }
+
   return (
     <section aria-label="Ask the match" className="py-3">
       {/* Always in the page, because a screen reader only reads out changes in a region it already knows. */}
       <p role="status" className="sr-only">
         {ask.asking ? 'Looking it up' : newest?.answer?.answer}
       </p>
-      <Question ask={ask} offline={offline} />
+      <Question
+        ask={ask}
+        offline={offline}
+        onType={(text) => {
+          // The fan corrects the text, so later words must not overwrite it.
+          listening.cancel()
+          ask.edit(text)
+        }}
+        onSend={() => {
+          beforeAsking()
+          ask.sendDraft()
+        }}
+      />
+      <VoiceInput listening={listening} heard={ask.draft} offline={offline} onStart={voice.stop} />
+      {voice.supported && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={readAloud === 'on'}
+            onClick={() => {
+              if (readAloud === 'on') voice.stop()
+              setReadAloud(readAloud === 'on' ? 'off' : 'on')
+            }}
+            className="flex h-11 items-center gap-2 pr-3 text-sm"
+          >
+            <span
+              aria-hidden="true"
+              className={`flex size-5 items-center justify-center rounded border-2 text-xs font-bold ${
+                readAloud === 'on' ? 'border-light bg-light text-ink' : 'border-haze'
+              }`}
+            >
+              {readAloud === 'on' && '✓'}
+            </span>
+            Read answers aloud
+          </button>
+          {/* Also there while nothing is read. A button that disappears would take the keyboard focus with it. */}
+          {readAloud === 'on' && (
+            <button
+              type="button"
+              aria-disabled={!voice.speaking}
+              onClick={voice.stop}
+              className="h-11 rounded-lg border-2 border-haze px-3 text-sm font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+            >
+              Stop reading
+            </button>
+          )}
+        </div>
+      )}
       {/* On a phone one row that scrolls sideways, so that the answer below it is on the screen too. */}
       <ul aria-label="Suggested questions" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:mx-0 lg:flex-wrap lg:px-0">
         {SUGGESTIONS.map((question) => (
@@ -29,7 +98,11 @@ export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean 
             <button
               type="button"
               aria-disabled={!ask.canAsk || offline}
-              onClick={() => !offline && ask.suggest(question)}
+              onClick={() => {
+                if (offline || !ask.canAsk) return
+                beforeAsking()
+                ask.suggest(question)
+              }}
               className="h-11 rounded-full border border-line bg-panel px-4 text-sm whitespace-nowrap aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
             >
               {question}
@@ -39,7 +112,7 @@ export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean 
       </ul>
       {ask.asked.length === 0 ? (
         <p className="py-8 text-center text-haze">
-          Ask in English or Hinglish. Every answer comes from the stored balls of this match.
+          Ask in English, Hindi or Hinglish. Every answer comes from the stored balls of this match.
         </p>
       ) : (
         <ol aria-label="Your questions, newest first" className="mt-4 flex flex-col gap-4">
@@ -48,7 +121,10 @@ export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean 
               <h2 dir="auto" className="font-bold wrap-anywhere">
                 {one.question}
               </h2>
-              <Result one={one} onRetry={() => ask.retry(one)} />
+              <Result one={one} onRetry={() => {
+                beforeAsking()
+                ask.retry(one)
+              }} />
             </li>
           ))}
         </ol>
@@ -57,12 +133,14 @@ export default function AskPanel({ ask, offline }: { ask: Ask; offline: boolean 
   )
 }
 
-function Question({ ask, offline }: { ask: Ask; offline: boolean }) {
+type QuestionProps = { ask: Ask; offline: boolean; onType: (text: string) => void; onSend: () => void }
+
+function Question({ ask, offline, onType, onSend }: QuestionProps) {
   const tooLong = ask.length > MAX_LENGTH
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!offline) ask.sendDraft()
+    if (!offline && ask.canSend) onSend()
   }
 
   return (
@@ -82,7 +160,7 @@ function Question({ ask, offline }: { ask: Ask; offline: boolean }) {
           autoComplete="off"
           enterKeyHint="send"
           value={ask.draft}
-          onChange={(event) => ask.edit(event.target.value)}
+          onChange={(event) => onType(event.target.value)}
           className={`h-12 min-w-0 flex-1 rounded-lg border bg-panel px-3 text-base ${
             tooLong ? 'border-2 border-ball' : 'border-haze'
           }`}

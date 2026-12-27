@@ -127,6 +127,50 @@ class AskAnswersTest extends AskTest {
         ), IN_CHASE);
     }
 
+    /** The same match and the same answers as above, but asked in Hindi and without the LLM. */
+    @Test
+    void duringTheChaseInHindi() {
+        playToTheChase();
+        String required = "Cardboard Cobras need 26 runs from 111 balls, which is 1.41 an over.";
+        check(List.of(
+                new Case("स्कोर क्या है?", null, "Cardboard Cobras are 23/1 after 1.3 overs, chasing 49. "
+                        + "Paper Pandas made 48/10 in 4.5 overs."),
+                new Case("पहली पारी का स्कोर क्या था", null, "Paper Pandas made 48/10 in 4.5 overs."),
+                new Case("सबसे ज़्यादा रन किसने बनाए", null,
+                        "Lou Maple is the top scorer in this match with 15 runs from 5 balls."),
+                new Case("पहली पारी में सबसे ज्यादा रन किसने बनाए", null,
+                        "Asa Birch and Eli Fern are the top scorers in innings 1 with 12 runs each."),
+                new Case("सबसे ज़्यादा विकेट किसने लिए", null,
+                        "Val Willow has the most wickets in this match: 5 wickets for 0 runs in 0.5 overs."),
+                new Case("सबसे अच्छा गेंदबाज़ कौन है", null,
+                        "Val Willow has the most wickets in this match: 5 wickets for 0 runs in 0.5 overs."),
+                new Case("कितने विकेट गिरे", null, "Cardboard Cobras are 23/1 after 1.3 overs, chasing 49. "
+                        + "Paper Pandas made 48/10 in 4.5 overs."),
+                new Case("सबसे ज़्यादा छक्के किसने मारे", null,
+                        "Eli Fern has hit 2 sixes, the most in this match. The total for all batters is 6."),
+                new Case("सबसे ज़्यादा चौके किसने लगाए", null,
+                        "Lou Maple has hit 2 fours, the most in this match. The total for all batters is 5."),
+                new Case("रन रेट कितना है", null, "Cardboard Cobras are scoring 15.33 runs an over in "
+                        + "innings 2. Paper Pandas scored 9.93 runs an over in innings 1."),
+                new Case("जीतने के लिए कितने रन चाहिए", null, required),
+                new Case("और कितने रन चाहिए", null, required),
+                new Case("लक्ष्य क्या है", null,
+                        "The target is 49 for Cardboard Cobras, because Paper Pandas made 48."),
+                new Case("पहली पारी के तीसरे ओवर में कितने रन बने", null,
+                        "Over 3 of innings 1 had 13 runs and 1 wicket, bowled by Tom Ulmus."),
+                new Case("किस ओवर में सबसे ज़्यादा रन बने", null, "This over has the most runs in this match: "
+                        + "Over 1 of innings 2 had 17 runs and 0 wickets, bowled by Gus Hazel."),
+                new Case("पिछली छह गेंदों में क्या हुआ", null, "The last 6 balls, oldest first: 6 runs, no run, "
+                        + "2 runs, 6 runs, wicket, no run."),
+                new Case("आखिरी विकेट किसका गिरा", null, "The last wicket in this match was Lou Maple, out for 15: "
+                        + "c Ian Juniper b Hal Ivy. That made it 23/1 after 1.2 overs of innings 2."),
+                new Case("साझेदारी कितने रन की है", null,
+                        "Ned Oakley and Max Nettle have put on 0 runs from 1 legal ball so far."),
+                new Case("अभी बल्लेबाज़ी कौन कर रहा है", null, "Ned Oakley is facing (0 from 1 ball) and Max Nettle is "
+                        + "at the other end (8 from 3 balls). Hal Ivy is bowling (1 wicket for 6 runs in 0.3 overs).")
+        ), IN_CHASE);
+    }
+
     /** startClean() in SandboxTest finished it, so it differs from test to test. */
     private String resultOfRunBefore() {
         int run = state().run() - 1;

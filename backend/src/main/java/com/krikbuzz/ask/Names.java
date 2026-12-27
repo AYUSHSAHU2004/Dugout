@@ -17,9 +17,14 @@ final class Names {
     /** "What's Zayd Corrin's score?" becomes [what, zayd, corrin, score]. */
     static List<String> wordsOf(String text) {
         String clean = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+                // Invisible signs that some Hindi keyboards put inside a word.
+                .replaceAll("[\\u200C\\u200D]", "")
                 .replaceAll("['\u2019]s\\b", "")
                 .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ")
                 .strip();
+        for (char digit = '०'; digit <= '९'; digit++) {
+            clean = clean.replace(digit, (char) (digit - '०' + '0'));
+        }
         return clean.isEmpty() ? List.of() : List.of(clean.split(" "));
     }
 

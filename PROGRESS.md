@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 14 Part A (PWA with offline scorecard) is done on this laptop, but **not deployed yet**. On 27 Dec at 10:00 IST the live site at https://dugout-cricket.duckdns.org still ran Phase 11, so the next deploy brings Phase 12 and Part A together.
+Status: Phase 14 is done. Part B (voice "Ask the match") is finished and tested on this laptop (one older backend test fails here because of the clock in Docker, see "Phase 14 Part B decisions"), but not committed and **not deployed yet**. On 27 Dec at 10:47 IST the live site already served the service worker, so Phase 12 and Part A are live.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -11,6 +11,8 @@ Deadline: 27 Dec, 11:59 PM IST.
 - [ ] After the deploy of Phase 12, on a real phone: open the chat, tap the input, and see that it stays above the keyboard. On an iPhone this is the least certain part.
 - [ ] After the deploy, on a real Android phone: the Install button, the icon on the home screen, then flight mode, open the app from the icon, see the banner, go back online
 - [ ] The same on an iPhone: Safari, Share, "Add to Home Screen". The offline part was only checked in Chrome.
+- [ ] After the deploy of Part B, on a real Android phone: Ask tab, Speak, allow the microphone, ask once in English and once in Hindi. Then block the microphone and see the message. All tests use a fake speech API, so nobody has spoken into it yet.
+- [ ] The same on an iPhone in Safari, and in the installed app. Also switch on "Read answers aloud" there, because an iPhone has its own rules for sound.
 - [ ] A real screen reader (TalkBack or VoiceOver) for a few overs. Until now only the texts that it would get were checked.
 - [ ] The backup of the first night: `cat ~/dugout/backup.log` on the server after 3:30 IST
 
@@ -31,7 +33,7 @@ Each phase starts only when its prompt is pasted.
 - [x] 11. Ask the match
 - [x] 12. Polish
 - [ ] 13. Two instances + innings summary
-- [ ] 14. Bonus: Part A (PWA) is done, Part B (voice) is open. Started before 13, because its prompt came first.
+- [x] 14. Bonus: Part A (PWA) and Part B (voice). Done before 13, because the prompts came first.
 - [ ] 15. Contract tests
 - [ ] 16. Docs
 
@@ -52,6 +54,7 @@ Each phase starts only when its prompt is pasted.
 - Phase 11: "Ask the match" with a keyword router, an LLM that only names the intent, 19 answers written by our code plus the refusal, and the Ask tab; tools/loadtest/ask.js; 405 backend tests and 68 frontend tests in total
 - Phase 12: loading, empty, error and offline states on every tab, accessibility, highlights, an hourly limit for live commentary, cached assets, and browser tests with Playwright; 408 backend, 76 frontend and 14 browser tests in total
 - Phase 14 Part A: installable app with icons, service worker for the files of the UI, saved match in IndexedDB, offline banner, message about a new version, install button; 408 backend, 87 frontend and 22 browser tests in total
+- Phase 14 Part B: voice input in English and Hindi, spoken answers, and Hindi questions in Devanagari for the keyword router; 477 backend, 107 frontend and 25 browser tests in total
 
 ## Decisions
 
@@ -488,8 +491,41 @@ Run the backend tests and the browser tests one after the other. The first time 
 
 Two mistakes were found on the way. The first banner was higher than the line it replaces and pushed the last line of the chat off the screen. And the proxy of the deploy test first left index.html unchanged, so the test failed although the app was right.
 
+## Phase 14 Part B decisions
+
+- The browser turns speech into text. No audio goes to our server, and nothing about /ask changed. The line under the button says that the browser may use its own speech service.
+- The spoken text goes into the normal field, and replaces what was there. It is sent only with Ask. As soon as the fan types or sends, later words are ignored.
+- Speech recognition runs in one language at a time, so the fan picks English or Hindi. The choice is kept in localStorage, and so is "Read answers aloud".
+- Hindi questions are rewritten word by word as Hinglish (ask/Hindi.java), so there is still only one table of questions. The rule stays: one unknown word, and the router gives up. So "कौन जीतेगा" (who will win) is not answered.
+- The answers stay in English, also when they are read aloud. The sentences are written by our code, and a second set in Hindi would double them.
+- While something is listening, the button shows a square instead of a microphone, says "Stop", and the text next to it says "Listening, speak now". A screen reader hears the state, and at the end the text that was understood.
+- "Stop reading" stays in the page while "Read answers aloud" is on. A button that disappears when it is used would lose the keyboard focus.
+- Speaking a new question stops the reading first. Otherwise the microphone would hear the answer.
+- The microphone is switched off when the fan leaves the Ask tab.
+- Headers: neither the app nor Caddy sends Permissions-Policy. Checked on the live site on 27 Dec, so nothing had to change. A browser test fails if such a header comes back.
+
+**Tests**, with the app in Docker:
+
+| Check | Result |
+|---|---|
+| Backend | 476 of 477, twice. RateLimiterTest.theWindowSlides failed both times, see below. |
+| Frontend | 107 of 107, 20 of them new, with a fake speech API for every state and error |
+| Playwright, phone and desktop | 25 of 25, 3 of them new |
+| Hindi | 45 questions in Devanagari get the right meaning, 21 are correctly left alone, and 19 answers were compared with a match scored by hand |
+
+**The one failing backend test** is not about voice, and nothing in that package was changed. It sleeps 900 ms on the clock of Windows and then expects Redis to say "wait at most 600 ms". Redis runs in Docker, whose clock on this laptop was measured to lose about 35 ms in every 900 ms, and then to jump forward by more than a second. So Redis said 623 ms. Run alone, the test passes 3 of 3 times, with this work and without it. The limit in the test was not changed. On GitHub both sides share one clock.
+
+The first version had an open problem: ask.test.tsx did not finish within 2 minutes. It was not an endless loop. The same file passes, and most of its time went into starting the simulated browser on this slow laptop.
+
+The tests found one mistake: a screen reader would have read the button as "Speakyour question".
+
 ## Known issues
 
+- Phase 14: voice was never tried with a real microphone (see OPEN). Firefox has no speech recognition, and there the page says so.
+- Phase 14: Hindi speech writes player names in Devanagari, and those are not found (see Phase 11). Questions about a player work better in English.
+- On this laptop RateLimiterTest.theWindowSlides can fail in a full run, because the clock in Docker runs slow. See "Phase 14 Part B decisions".
+- Phase 14: how well speech is understood depends on the browser. That is why the text can be edited before it is sent.
+- Phase 14: with a screen reader and "Read answers aloud" both on, an answer is heard twice. It is off by default.
 - Phase 14: only Chrome was tested. iPhones delete the saved data of a website that is not opened for some weeks, but usually not that of an app on the home screen.
 - Phase 14: the message about a new version comes up to 5 minutes after a deploy if the page stays open. It is at the top of the page, so somebody who has scrolled down sees it later.
 - Phase 14: chat, picks and leaderboard are not saved, so they are empty offline.
@@ -564,8 +600,8 @@ Two mistakes were found on the way. The first banner was higher than the line it
 
 ## Next
 
-- Commit, push and deploy Phase 12 and Phase 14 Part A (DEPLOY.md). Nothing in .env on the server has to change. A deploy stops demo for about 14 seconds.
-- Test the app on a phone (see OPEN), then Phase 14 Part B (voice), when I say "next".
+- Commit, push and deploy Phase 14 Part B (DEPLOY.md). Nothing in .env on the server has to change. A deploy stops demo for about 14 seconds.
+- Test the app and the voice input on a phone (see OPEN).
 - Phase 13 (two instances + innings summary), when its prompt is pasted.
 
 ## EXPLAIN: Phase 1
@@ -943,3 +979,31 @@ Without the lock, the prediction could read "not started", then the ball could b
 1. *How do you make sure that an old score is never shown as live?* The service worker returns before it does anything if the path starts with /api or /ws, and it only adds to its cache during the install. So old API answers do not exist. The saved match is a separate thing that the app loads by itself, and then it always shows the banner with the time until every missed ball is there.
 2. *Service workers are known for keeping people on old versions. How do you avoid that?* index.html comes from the network first, so every reload gets the new version. The files in /assets have a hash in their name, so an old file can never be used for a new page. The new service worker takes over at once and deletes the old cache. And the message about a new version does not need the service worker at all.
 3. *Why IndexedDB and not localStorage?* localStorage blocks the page while it writes, and it only stores text, so I would have to convert 60 balls and the scorecard each time. IndexedDB writes in the background and stores objects. If it is missing, both functions do nothing, and the app works as before.
+
+## EXPLAIN: Phase 14 Part B
+
+**What was built.** A fan can speak a question in English or Hindi, correct the text, and send it. The answer can be read aloud. The usual questions are now also understood in Hindi letters, without any AI.
+
+**The files.**
+
+- live/useListening.ts: talks to the browser's speech recognition. It gives back the state (idle, starting, listening, heard) and a message if something went wrong.
+- live/VoiceInput.tsx: draws the button, the two languages, the state and the message.
+- live/useReadAloud.ts: reads one text aloud, and can stop.
+- live/useSavedChoice.ts: like useState, but the choice survives a reload.
+- live/AskPanel.tsx: connects them with the field and the answers.
+- ask/Hindi.java: the list of Hindi words and their Hinglish twins.
+
+**How the data flows.**
+
+1. The fan taps Speak. useListening makes a recognition object with "hi-IN" or "en-IN" and starts it. The browser asks for the microphone.
+2. While the fan speaks, the browser sends the text so far again and again. Each time it goes into the same draft that typing uses.
+3. When the fan is silent or taps Stop, the browser sends "end". The page says "Check the text, then tap Ask". Nothing was sent yet.
+4. Ask sends the text to POST /ask, exactly like a typed question.
+5. On the server, Names.wordsOf cuts it into words. Hindi.toHinglish turns "रन रेट क्या है" into "run rate kya hai". From there it is the router of Phase 11.
+6. The answer comes back. If "Read answers aloud" is on, the browser reads it, with "23/1" as "23 for 1".
+
+**Questions an interviewer may ask.**
+
+1. *Where does the audio go?* Never to my server. The browser does the recognition, and some browsers, such as Chrome, send the audio to their maker's service for that. I cannot control it, so the page says it next to the button. My server only gets the text, after the fan has seen it and tapped Ask.
+2. *Why translate Hindi word by word, and not ask the LLM?* The free plan has 90 questions a day, and the usual questions should always work. A word list is fast, works without the LLM, and every line can be tested. It can be this simple because the router looks at which words are there, and hardly at their order. If one word is unknown, it does not guess, and the LLM gets the original question.
+3. *What happens if an old recognition still sends words after the fan has started typing?* They are ignored. useListening keeps the one recognition that may change the text in a ref, and every event first checks that it comes from that one. Typing, sending and leaving the tab clear the ref. A test sends such a late word.
