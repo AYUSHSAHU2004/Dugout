@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The crowd pulse is finished, but not committed and not deployed.
+Status: everything up to the Audio tab and "Share this moment" is committed (`3e3e6ff`), and so is the crowd pulse (`ca9c76c`). A deploy was running in another chat on the evening of 27 Dec, and its result is not noted here yet. The player of the match race with the fan pick is finished, but not committed. It and the crowd pulse are not deployed.
 Deadline: 27 Dec, 11:59 PM IST.
 
 ## OPEN: only you can check these
@@ -73,6 +73,7 @@ Each phase starts only when its prompt is pasted.
 - Audio tab: a radio for big moments, and questions by voice with a spoken answer. Only the frontend was changed.
 - Share this moment: a picture of a wicket, four, six or innings summary, made in the browser. Only the frontend was changed.
 - Crowd pulse: how all fans picked for an over, as three bars in the Predict tab as soon as the over has started, with the new public endpoint GET /api/matches/{id}/predictions/pulse; 590 backend and 192 frontend tests in total
+- Player of the Match race: the top 3 by points, one pick for each match on this device, and the result when the match ends. Only the frontend was changed. 222 frontend tests in total
 
 ## Decisions
 
@@ -844,7 +845,35 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 | Playwright: axe on every tab, width and tap targets from 320 px on, signup and predict | 10 of 10. The other browser tests were not run again. After them only the look of an over without picks was changed. |
 | Local app with real picks of 3 and 6 fans, Chrome at 320 and 360 px | 409 before the lock, exact counts after it, one request for each over, no sideways scroll, no console errors |
 
+## Player of the Match race decisions
+
+- All weights are in WEIGHTS in impact.ts. The info text is made from the same numbers, so the two cannot disagree.
+- A wicket on a legal ball without a run also counts as a ball without a run. So it brings 26 points.
+- A run-out gives nothing to anybody, also not to the fielder, because only catches and stumpings count.
+- The API sends no full team lists, only those who have batted or bowled. So the pick offers everybody seen in the balls of this match, under their team, and the list grows.
+- A pick cannot be changed, as for the predictions. It locks with the last ball of innings 1.
+- useRunBalls of the time machine loads the older balls. It got a pause, because only a fan who looks at the race or has a pick needs them.
+- The hook is in the match page and not in the tab, so a match can also end while another tab is open.
+- If the match of a pick ended while the app was closed, the page loads its balls once more. If they are too old for a replay (about 1 hour and 40 minutes), it says that no winner can be named.
+- A newer result takes the place of the older one, with one exception: a result for a pick stays until it is dismissed if the fan had no pick in the newer match.
+- After "Save pick" and "Dismiss result" the button is gone, so the keyboard focus goes to the card.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Frontend | 222 of 222, 30 of them new, and the type check. A run at the same time as the browser tests failed in 3 tests of catchUp.test.tsx, because the first one needed more than 5 seconds. Alone all pass. |
+| One whole match in the local app, with a shorter time between balls: pick, lock, end while the Feed tab was open, result in the next match, reload, dismiss | works, and the pick was wrong, as the card said |
+| Points of the top players against a second calculation from the stored balls | the same |
+| Chrome at 320 and 360 px | no sideways scroll, everything to tap is at least 44 px, axe finds nothing on the Predict tab, no console errors |
+| Playwright tests in e2e/ | 12 of 12: axe on every tab, width and tap targets, signup and predict, time machine. The others were not run again. |
+| Backend | not run, because no backend file was changed |
+
 ## Known issues
+
+- Player of the Match race: early in a match the list for the pick is short, for example 2 batters and 1 bowler after the first ball.
+- Player of the Match race: a pick is lost if the data of the website is deleted, and it is not the same on two devices.
+- Player of the Match race: a screen reader hears the result by itself only while the Predict tab is open.
 
 - Crowd pulse: there is no index for the picks of one over, so counting reads the whole table once for each over (then Redis has it). The leaderboard already does the same. With very many predictions both would need more.
 - Crowd pulse: if a new match starts at the moment the page asks for the last over of the old one, the card shows its grey shape until the first ball arrives, about 2 seconds.
@@ -946,7 +975,7 @@ The fourth start is a check of the first three. The clock of Docker runs slow on
 
 ## Next
 
-- Commit the crowd pulse. Then build the player of the match race and the fan pick.
+- Commit the player of the match race.
 - Push, wait for GitHub Actions, copy the files to the server, add the evaluator admin to .env and deploy (DEPLOY.md, "Deploy a new version" and "Evaluator admin"). Before that, look if .env on the server has SIM_INTERVAL_MS=2500. If it does, change it to 2000.
 - For summaries by the AI, first add the LLM_SUMMARY_* lines from .env.example to .env on the server, with the Groq key, and set LLM_COMMENTARY_RPD to 60. Without them the cards have our own sentences.
 - Test the app and the voice input on a phone (see OPEN).

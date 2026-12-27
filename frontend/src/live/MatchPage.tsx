@@ -10,6 +10,7 @@ import Charts from './Charts'
 import Feed from './Feed'
 import Leaderboard from './Leaderboard'
 import OfflineBanner from './OfflineBanner'
+import PlayerRace from './PlayerRace'
 import PredictPanel from './PredictPanel'
 import Scoreboard from './Scoreboard'
 import Scorecard from './Scorecard'
@@ -26,6 +27,7 @@ import { useChat } from './useChat'
 import { useIsDesktop } from './useIsDesktop'
 import { useLeaderboard } from './useLeaderboard'
 import { useMatchSocket } from './useMatchSocket'
+import { usePlayerRace } from './usePlayerRace'
 import { usePredictions } from './usePredictions'
 import { usePulse } from './usePulse'
 import { useSaveSnapshot } from './useSaveSnapshot'
@@ -47,6 +49,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
   const isDesktop = useIsDesktop()
   const [chosenTab, setChosenTab] = useState<Tab>(TAB_OF_HASH[location.hash] ?? 'Feed')
   const pulse = usePulse(matchId, live.balls.at(-1), chosenTab === 'Predict', live.connections)
+  const playerRace = usePlayerRace(matchId, live.balls, scorecard.details, chosenTab === 'Predict', live.offline)
   const userId = session?.user.id
   const chatVisible = chosenTab === 'Chat'
   const chat = useChat(matchId, session?.token, userId, live.connections, live.chat, chatVisible, onExpired)
@@ -128,6 +131,7 @@ export default function MatchPage({ matchId, session, onExpired }: Props) {
           picks={picks}
           pulse={pulse}
         />
+        <PlayerRace state={playerRace} teams={scorecard.details.match.teams} offline={offline} />
         <Leaderboard board={leaderboard} userId={userId} mine={picks.mine} offline={offline} />
       </>
     ),

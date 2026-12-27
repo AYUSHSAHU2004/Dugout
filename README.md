@@ -53,6 +53,21 @@ As soon as an over starts, nobody can predict it any more. From then on the Pred
 - The page asks once for each over, and only while the Predict tab is open. There is no extra WebSocket message.
 - With fewer than 5 fans it shows "2 of 3 fans" and no percentage. Percentages are rounded, so they can add up to 99 or 101. The number of fans is always next to them.
 
+## Player of the Match race
+
+The Predict tab also shows who leads the race for the Player of the Match: the top 3, their points, and a short reason such as "46 runs, 1 wicket". It changes after every over and every wicket.
+
+| | Points |
+|---|---|
+| Batting | 1 for each run off the bat, 1 extra for a four, 2 extra for a six |
+| Bowling | 25 for each wicket, but not for a run-out, and 1 for each legal ball without a run |
+| Fielding | 8 for each catch or stumping |
+
+- The browser adds the points up from the balls of the current match, in one function ([impact.ts](frontend/src/live/impact.ts)). There is no new endpoint and no AI. If the page does not have the older balls yet, it loads them once with `GET /balls`.
+- **Fan pick:** choose one player until the first innings ends. It works without a login, because the pick is saved only on this device. It has nothing to do with the predictions and the leaderboard. The list has the players who have played a part so far, because the API does not send full team lists.
+- **Result:** when the match ends, the card names the winner and says if the pick was right. It stays through the next match until it is dismissed. Players with the same points share the award.
+- If balls of the match are missing, the race is marked as incomplete and no winner is named.
+
 ## Charts
 
 The Scorecard tab has a second view, **Charts**, with the runs of each over as bars (a W above the bar for each wicket) and the total of both innings as two lines, with the target in a chase. They are plain SVG without a chart library. The two lines differ in their style and have labels, so nobody needs to tell colours apart, and a table with the same numbers is there for screen readers.
